@@ -346,7 +346,7 @@ class HomepageSettings extends Page implements HasSchemas
                                         ->label('SEO Description (English)')
                                         ->maxLength(170)
                                         ->rows(3)
-                                        ->placeholder('Discover premium handcrafted leather wallets, bags, belts and accessories from Artisan Leather, Muscat Oman. Free delivery across Oman and GCC.')
+                                        ->placeholder('Discover premium handcrafted leather wallets, bags, belts and accessories from Artisan Leather, Muscat Oman, with delivery across Oman and the GCC.')
                                         ->helperText(fn($state) => sprintf('%d chars · Max 160 chars %s', mb_strlen($state ?? ''), mb_strlen($state ?? '') > 160 ? '⚠️' : '✅'))
                                         ->live(onBlur: true)
                                         ->columnSpanFull(),

@@ -385,7 +385,7 @@ class PrerenderController extends Controller
 
         return view('prerender.meta', [
             'title'       => $settings['homepage.seo.meta_title'] ?: 'Luxury Leather Wallets, Bags & Accessories',
-            'description' => $settings['homepage.seo.meta_description'] ?: 'Discover premium handcrafted leather wallets, bags, belts and accessories from Artisan Leather, Muscat Oman. Free delivery across Oman and GCC. Shop now.',
+            'description' => $settings['homepage.seo.meta_description'] ?: 'Discover premium handcrafted leather wallets, bags, belts and accessories from Artisan Leather, Muscat Oman, with delivery across Oman and the GCC.',
             'image'       => 'https://artisanleatherom.com/og-image.jpg',
             'url'         => $url,
             'type'        => 'website',
@@ -433,10 +433,16 @@ class PrerenderController extends Controller
     // GET /prerender/collections/{category?}
     public function collections(Request $request, ?string $category = null)
     {
+        $language = $request->query('lang') === 'ar' ? 'ar' : 'en';
+        $isArabic = $language === 'ar';
         $url = 'https://artisanleatherom.com/collections' . ($category ? "/{$category}" : '');
         $brandSlug = $request->query('brand');
-        if ($brandSlug) {
-            $url .= '?brand=' . $brandSlug;
+        $query = array_filter([
+            'brand' => $brandSlug,
+            'lang' => $isArabic ? 'ar' : null,
+        ]);
+        if ($query !== []) {
+            $url .= '?' . http_build_query($query);
         }
 
         if (!self::isBot($request)) {
@@ -444,7 +450,9 @@ class PrerenderController extends Controller
         }
 
         $activeBrand    = $brandSlug ? Brand::where('slug', $brandSlug)->where('is_active', true)->first() : null;
-        $activeCategory = $category ? Category::where('slug', $category)->first() : null;
+        $activeCategory = $category
+            ? Category::where('slug', $category)->where('is_active', true)->first()
+            : null;
 
         $productQuery = Product::with('images')->where('is_active', true);
         if ($activeBrand) {
@@ -452,21 +460,27 @@ class PrerenderController extends Controller
         } elseif ($activeCategory) {
             $productQuery->where('category_id', $activeCategory->id);
         }
-        $imagePath = $productQuery->first()?->images->first()?->url;
+        $imagePath = $activeCategory?->image ?: $productQuery->first()?->images->first()?->url;
         $image = $imagePath
             ? (str_starts_with($imagePath, 'http') ? $imagePath : asset('storage/' . $imagePath))
             : 'https://artisanleatherom.com/og-image.jpg';
 
         if ($activeBrand) {
             $title       = "{$activeBrand->name} — Handcrafted Leather";
-            $description = "Shop {$activeBrand->name} — handcrafted leather goods made by artisans in Muscat, Oman. Free delivery across Oman and GCC.";
+            $description = "Shop {$activeBrand->name} — handcrafted leather goods available from Artisan Leather in Muscat, Oman. Delivery across Oman and the GCC.";
         } elseif ($category) {
-            $categoryLabel = $activeCategory?->name ?: ucfirst($category);
-            $title       = "{$categoryLabel} — Handcrafted Leather Goods";
-            $description = "Browse our handcrafted leather {$category} collection. Premium quality, made by artisans in Muscat, Oman. Free delivery across Oman and GCC.";
+            $categoryLabel = $isArabic
+                ? ($activeCategory?->name_ar ?: $activeCategory?->name ?: ucfirst($category))
+                : ($activeCategory?->name ?: ucfirst($category));
+            $title = $isArabic
+                ? ($activeCategory?->meta_title_ar ?: "{$categoryLabel} — منتجات جلدية مصنوعة يدوياً")
+                : ($activeCategory?->meta_title ?: "{$categoryLabel} — Handcrafted Leather Goods");
+            $description = $isArabic
+                ? ($activeCategory?->meta_description_ar ?: $activeCategory?->description_ar ?: "تصفح مجموعة {$categoryLabel} الجلدية المصنوعة يدوياً من أرتيزان ليذر.")
+                : ($activeCategory?->meta_description ?: $activeCategory?->description ?: "Browse our handcrafted leather {$category} collection. Premium quality from Artisan Leather in Muscat, Oman, with delivery across Oman and the GCC.");
         } else {
             $title       = 'All Collections — Handcrafted Leather';
-            $description = 'Explore the full Artisan Leather collection — wallets, bags, belts and accessories. All handcrafted in Muscat, Oman. Free delivery across Oman and GCC.';
+            $description = 'Explore the full Artisan Leather collection — wallets, bags, belts and accessories, with delivery across Oman and the GCC.';
         }
 
         return view('prerender.meta', [

@@ -73,9 +73,9 @@
     "total": "Total",
     "checkout": "Proceed to Checkout",
     "orderWhatsApp": "Order via WhatsApp",
-    "freeDelivery": "Free delivery across GCC",
+    "freeDelivery": "Delivery charge confirmed separately",
     "giftWrapped": "Gift-wrapped in signature black box",
-    "returns": "14-day return policy",
+    "returns": "7-day returns on eligible ready-to-ship items",
     "vat": "Inclusive of VAT where applicable"
   },
   "checkout": {
@@ -112,7 +112,7 @@
     "backToCart": "Back to Cart",
     "secure": "Secure checkout",
     "giftWrapping": "Free gift wrapping",
-    "returns14": "14-day returns"
+    "returns14": "7-day eligible returns"
   },
   "confirmation": {
     "orderConfirmed": "Order Confirmed",
@@ -124,7 +124,7 @@
     "payment": "Payment",
     "delivery": "Delivery",
     "estimated": "Est. Delivery",
-    "days": "3–5 business days",
+    "days": "Normally 2–3 business days within Oman",
     "itemsOrdered": "Items Ordered",
     "whatsNext": "What Happens Next",
     "step1Title": "Order Confirmed",
@@ -132,7 +132,7 @@
     "step2Title": "Crafted & Packed",
     "step2Desc": "Your piece is wrapped in our signature black gift box.",
     "step3Title": "Delivered",
-    "step3Desc": "Delivered to your door within 3–5 business days.",
+    "step3Desc": "Normally delivered within Oman in 2–3 business days.",
     "continueShopping": "Continue Shopping",
     "trackWhatsApp": "Track on WhatsApp",
     "tagUs": "Love your purchase? Tag us"

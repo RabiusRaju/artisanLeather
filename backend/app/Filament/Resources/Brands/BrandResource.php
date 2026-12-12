@@ -151,7 +151,7 @@ class BrandResource extends Resource
                                 ->columnSpanFull(),
                             Textarea::make('meta_description')
                                 ->label('SEO Description')
-                                ->placeholder('e.g. Explore the Heritage Collection by Artisan Leather — full-grain wallets, bags and accessories handcrafted in Muscat, Oman. Free delivery across the GCC.')
+                                ->placeholder('e.g. Explore the Heritage Collection by Artisan Leather — full-grain wallets, bags and accessories, with delivery across Oman and the GCC.')
                                 ->maxLength(170)
                                 ->rows(3)
                                 ->helperText('Max 160 characters. Describe the collection with keywords.')

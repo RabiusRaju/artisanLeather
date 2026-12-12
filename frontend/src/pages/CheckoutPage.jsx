@@ -65,6 +65,7 @@ export default function CheckoutPage() {
   const navigate   = useNavigate()
   const waNumber = useSetting('business.whatsapp', '96812345678').replace(/[^0-9]/g, '')
   const total      = cartTotal
+  const hasPreorder = items.some((item) => item.is_preorder || item.ctaType === 'pre_order')
 
   const [payment, setPayment] = useState('cod')
   const [loading, setLoading] = useState(false)
@@ -138,7 +139,7 @@ export default function CheckoutPage() {
   const handlePlaceOrder = async (e) => {
     e.preventDefault()
 
-    if (payment === 'whatsapp') {
+    if (!hasPreorder && payment === 'whatsapp') {
       trackLead('whatsapp_order')
       window.open(`https://wa.me/${waNumber}?text=${waMessage}`, '_blank')
       return
@@ -155,7 +156,7 @@ export default function CheckoutPage() {
         city:           form.city,
         address:        form.address,
         notes:          form.notes || null,
-        payment_method: payment,
+        payment_method: hasPreorder ? 'pending_confirmation' : payment,
         currency_code:  currency.code,
         currency_rate:  parseFloat(currency.rate),
         items: items.map(item => ({
@@ -177,7 +178,13 @@ export default function CheckoutPage() {
       const orderNum = res.data.order_number
       clearCart()
       navigate('/order-confirmation', {
-        state: { orderNum, form, items: [...items], total, payment }
+        state: {
+          orderNum,
+          form,
+          items: [...items],
+          total,
+          payment: hasPreorder ? 'pending_confirmation' : payment,
+        }
       })
     } catch (err) {
       console.error('Order failed:', err)
@@ -290,7 +297,7 @@ export default function CheckoutPage() {
                 </div>
               </motion.div>
 
-              {/* Payment method */}
+              {/* Payment method / pre-order confirmation */}
               <motion.div
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
@@ -298,10 +305,19 @@ export default function CheckoutPage() {
               >
                 <h2 className="font-serif text-2xl text-white mb-8 flex items-center gap-3">
                   <span className="w-7 h-7 rounded-full border border-gold/40 flex items-center justify-center text-gold/60 text-xs">2</span>
-                  Payment Method
+                  {hasPreorder ? 'Confirmation & Payment' : 'Payment Method'}
                 </h2>
 
-                <div className="space-y-3">
+                {hasPreorder ? (
+                  <div className="border border-gold/25 bg-gold/5 p-6">
+                    <p className="text-gold text-sm font-medium mb-3">No payment is required now</p>
+                    <p className="text-white/45 text-sm font-light leading-relaxed">
+                      Submit your order request and our team will contact you to confirm product availability,
+                      final product details, delivery charge, total price, and the estimated preparation and
+                      delivery timeline. Production starts only after you approve the details and complete payment.
+                    </p>
+                  </div>
+                ) : <div className="space-y-3">
                   {paymentMethods.map((method) => {
                     const Icon = method.icon
                     const active = payment === method.id
@@ -338,9 +354,9 @@ export default function CheckoutPage() {
                       </label>
                     )
                   })}
-                </div>
+                </div>}
 
-                {payment === 'bank' && (
+                {!hasPreorder && payment === 'bank' && (
                   <motion.div
                     initial={{ opacity: 0, height: 0 }}
                     animate={{ opacity: 1, height: 'auto' }}
@@ -397,6 +413,9 @@ export default function CheckoutPage() {
                       <div className="flex-1 min-w-0">
                         <p className="text-white/70 text-sm leading-snug truncate">{item.name}</p>
                         <p className="text-white/30 text-xs mt-0.5">{item.colorName} · Qty {item.quantity}</p>
+                        {(item.is_preorder || item.ctaType === 'pre_order') && (
+                          <p className="text-gold/70 text-[9px] tracking-widest uppercase mt-1">Made to order</p>
+                        )}
                       </div>
                       <p className="text-white/50 text-sm flex-shrink-0">
                         {format((item.price * item.quantity))}
@@ -418,13 +437,13 @@ export default function CheckoutPage() {
                   )}
                   <div className="flex justify-between text-sm">
                     <span className="text-white/45">Shipping</span>
-                    <span className="text-gold text-[10px] tracking-wider uppercase">Free</span>
+                    <span className="text-gold text-[10px] tracking-wider uppercase">Confirmed separately</span>
                   </div>
                 </div>
 
                 <div className="border-t border-gold/20 pt-5 mb-8">
                   <div className="flex justify-between items-baseline">
-                    <span className="text-white text-sm">Total</span>
+                    <span className="text-white text-sm">Product Subtotal</span>
                     <span className="font-serif text-2xl text-gold">{format(total)}</span>
                   </div>
                 </div>
@@ -440,13 +459,17 @@ export default function CheckoutPage() {
                   ) : (
                     <>
                       <HiLockClosed size={12} />
-                      {payment === 'whatsapp' ? 'Continue on WhatsApp' : 'Place Order'}
+                      {hasPreorder ? 'Submit Order Request' : payment === 'whatsapp' ? 'Continue on WhatsApp' : 'Place Order'}
                     </>
                   )}
                 </button>
 
                 <div className="mt-5 space-y-2">
-                  {['Secure checkout', 'Free gift wrapping', '14-day returns'].map((t) => (
+                  {[
+                    hasPreorder ? 'No payment due until confirmation' : 'Secure checkout',
+                    'Delivery charge confirmed separately',
+                    '7-day returns on eligible ready-to-ship items',
+                  ].map((t) => (
                     <div key={t} className="flex items-center gap-2 text-white/25 text-[10px]">
                       <span className="text-gold/40">✓</span> {t}
                     </div>

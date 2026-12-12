@@ -485,7 +485,7 @@ class ProductResource extends Resource
 
                                     Textarea::make('meta_description')
                                         ->label('SEO Description (English)')
-                                        ->placeholder('e.g. Handcrafted Heritage Bifold Wallet in full-grain leather. 8 card slots, 2 bill compartments. Free delivery across Oman. Shop now at Artisan Leather Muscat.')
+                                        ->placeholder('e.g. Handcrafted Heritage Bifold Wallet in full-grain leather. 8 card slots, 2 bill compartments. Delivery available across Oman. Shop at Artisan Leather Muscat.')
                                         ->maxLength(170)
                                         ->rows(3)
                                         ->helperText('Max 160 characters. Describe the product with keywords. Leave blank to use the tagline.')

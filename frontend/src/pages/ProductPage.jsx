@@ -442,7 +442,7 @@ export default function ProductPage() {
   const { t, i18n }   = useTranslation()
   const isAr           = i18n.language === 'ar'
   const waNumber = useSetting('business.whatsapp', '96812345678').replace(/[^0-9]/g, '')
-  const returnPolicy = useSetting('orders.return_policy', 'We accept returns within 14 days of delivery for unused items in original packaging.')
+  const returnPolicy = useSetting('orders.return_policy', 'Eligible ready-to-ship items may be returned within 7 days of delivery if unused and in their original condition and packaging.')
   const { toggle: toggleWishlistItem, isInWishlist } = useWishlist()
   const [wishlistBusy, setWishlistBusy] = useState(false)
 
@@ -528,7 +528,7 @@ export default function ProductPage() {
 
   const productImage = product.images?.[0]?.url || 'https://artisanleatherom.com/og-image.jpg'
   const seoDesc = product.meta_description
-    || `${product.name} — ${product.tagline || 'Premium handcrafted leather from Artisan Leather, Muscat Oman'}. Price: OMR ${product.price}. Free delivery across Oman and GCC.`
+    || `${product.name} — ${product.tagline || 'Premium handcrafted leather from Artisan Leather, Muscat Oman'}. Price: OMR ${product.price}. Delivery available across Oman and the GCC.`
   const seoTitle = product.meta_title
     || `${product.name} — Handcrafted Leather`
   const productTags = (product.tags || []).filter(Boolean).slice(0, 5)

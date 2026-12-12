@@ -5,11 +5,14 @@ namespace App\Filament\Resources\Categories;
 use App\Filament\Resources\Categories\Pages;
 use App\Models\Category;
 use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use App\Enums\NavigationGroupEnum;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Tabs;
+use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Schema;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
@@ -32,37 +35,78 @@ class CategoryResource extends Resource
     public static function form(Schema $schema): Schema
     {
         return $schema->schema([
-            Section::make('Category Details')
-                ->columns(2)
-                ->schema([
-                    TextInput::make('name')
-                        ->required()
-                        ->live(onBlur: true)
-                        ->afterStateUpdated(fn($state, $set) => $set('slug', Str::slug($state))),
-                    TextInput::make('name_ar')->label('Name (Arabic)'),
-                    TextInput::make('slug')->required()->unique(ignoreRecord: true),
-                    TextInput::make('sort_order')->numeric()->default(0),
-                    Toggle::make('is_active')->default(true),
+            Tabs::make('Category')->tabs([
+                Tab::make('English')->icon('heroicon-o-information-circle')->schema([
+                    Section::make('Category Content (English)')->columns(2)->schema([
+                        TextInput::make('name')
+                            ->required()
+                            ->live(onBlur: true)
+                            ->afterStateUpdated(fn($state, $set) => $set('slug', Str::slug($state))),
+                        TextInput::make('slug')->required()->unique(ignoreRecord: true),
+                        Textarea::make('description')
+                            ->label('Collection Description')
+                            ->rows(4)
+                            ->columnSpanFull(),
+                        TextInput::make('image_alt')
+                            ->label('Image ALT Text (English)')
+                            ->maxLength(125)
+                            ->columnSpanFull(),
+                    ]),
                 ]),
 
-            Section::make('Homepage Collection Card Image')
-                ->description('This image appears on the homepage Collections cards, like Wallets, Bags, Belts, and Accessories.')
-                ->schema([
-                    FileUpload::make('image')
-                        ->label('Upload Image')
-                        ->image()
-                        ->imageEditor()
-                        ->directory('categories')
-                        ->disk('public')
-                        ->visibility('public')
-                        ->maxSize(4096)
-                        ->helperText('Recommended: portrait image, around 900×1200px. This fills the homepage collection card.'),
-                    TextInput::make('image_alt')
-                        ->label('Image ALT Text')
-                        ->placeholder('e.g. Handcrafted leather wallets collection by Artisan Leather Oman')
-                        ->helperText('Describe the category image for SEO and screen readers.')
-                        ->maxLength(125),
+                Tab::make('Arabic / عربي')->icon('heroicon-o-language')->schema([
+                    Section::make('Category Content (Arabic)')->schema([
+                        TextInput::make('name_ar')->label('Name (Arabic)'),
+                        Textarea::make('description_ar')
+                            ->label('Collection Description (Arabic)')
+                            ->rows(4),
+                        TextInput::make('image_alt_ar')
+                            ->label('Image ALT Text (Arabic)')
+                            ->maxLength(125),
+                    ]),
                 ]),
+
+                Tab::make('SEO')->icon('heroicon-o-magnifying-glass')->schema([
+                    Section::make('SEO (English)')->schema([
+                        TextInput::make('meta_title')
+                            ->label('SEO Title (English)')
+                            ->maxLength(60),
+                        Textarea::make('meta_description')
+                            ->label('SEO Description (English)')
+                            ->rows(3)
+                            ->maxLength(160),
+                    ]),
+                    Section::make('SEO (Arabic)')->schema([
+                        TextInput::make('meta_title_ar')
+                            ->label('SEO Title (Arabic)')
+                            ->maxLength(60),
+                        Textarea::make('meta_description_ar')
+                            ->label('SEO Description (Arabic)')
+                            ->rows(3)
+                            ->maxLength(160),
+                    ]),
+                ]),
+
+                Tab::make('Image & Status')->icon('heroicon-o-photo')->schema([
+                    Section::make('Homepage Collection Card Image')
+                        ->description('This image appears on the homepage and collection navigation cards.')
+                        ->schema([
+                            FileUpload::make('image')
+                                ->label('Upload Image')
+                                ->image()
+                                ->imageEditor()
+                                ->directory('categories')
+                                ->disk('public')
+                                ->visibility('public')
+                                ->maxSize(4096)
+                                ->helperText('Recommended: portrait image around 900×1200px.'),
+                        ]),
+                    Section::make('Display')->columns(2)->schema([
+                        TextInput::make('sort_order')->numeric()->default(0),
+                        Toggle::make('is_active')->default(true),
+                    ]),
+                ]),
+            ])->persistTabInQueryString(),
         ]);
     }
 

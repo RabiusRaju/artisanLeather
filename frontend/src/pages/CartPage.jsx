@@ -316,9 +316,11 @@ export default function CartPage() {
                 {/* Trust signals */}
                 <div className="mt-7 pt-6 border-t border-white/5 space-y-2.5">
                   {[
-                    'Free delivery across GCC',
-                    'Gift-wrapped in signature black box',
-                    '14-day return policy',
+                    'Delivery charge confirmed separately',
+                    items.some((item) => item.is_preorder || item.ctaType === 'pre_order')
+                      ? 'Made-to-order timing confirmed before payment'
+                      : 'Normally 2–3 business days within Oman',
+                    '7-day returns on eligible ready-to-ship items',
                   ].map((t) => (
                     <div key={t} className="flex items-center gap-2.5 text-white/30 text-xs">
                       <span className="text-gold/50">✓</span>

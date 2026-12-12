@@ -81,8 +81,8 @@ class ViewOrder extends ViewRecord
                         "*Order:* {$record->order_number}\n" .
                         "*Date:* " . $record->created_at->format('d M Y') . "\n\n" .
                         "*Items:*\n" . $lines . "\n\n" .
-                        "*Shipping:* FREE\n" .
-                        "*TOTAL: OMR " . number_format($record->total_omr, 3) . "*\n\n" .
+                        "*Shipping:* Confirmed separately\n" .
+                        "*PRODUCT SUBTOTAL: OMR " . number_format($record->total_omr, 3) . "*\n\n" .
                         "🔗 View your invoice: {$invoiceUrl}\n\n" .
                         "Thank you for choosing Artisan Leather 🙏\n" .
                         "artisanleatherom.com";

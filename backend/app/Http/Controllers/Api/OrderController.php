@@ -28,7 +28,7 @@ class OrderController extends Controller
             'city'           => 'required|string|max:100',
             'address'        => 'required|string|max:500',
             'notes'          => 'nullable|string|max:1000',
-            'payment_method' => ['required', Rule::in(['cod', 'bank', 'whatsapp'])],
+            'payment_method' => ['required', Rule::in(['cod', 'bank', 'whatsapp', 'pending_confirmation'])],
             'currency_code'  => 'required|string|size:3',
             'currency_rate'  => 'required|numeric|min:0.01',
             'items'          => 'required|array|min:1',
@@ -55,6 +55,16 @@ class OrderController extends Controller
                     abort(422, 'Product not found: ' . $item['product_id']);
                 }
             }
+
+            $hasPreorder = collect($validated['items'])->contains(
+                fn (array $item) => ($products[$item['product_id']]->cta_type ?? 'add_to_cart') === 'pre_order'
+            );
+
+            if (! $hasPreorder && $validated['payment_method'] === 'pending_confirmation') {
+                abort(422, 'Payment confirmation is only available for orders containing made-to-order products.');
+            }
+
+            $paymentMethod = $hasPreorder ? 'pending_confirmation' : $validated['payment_method'];
 
             // C-6 FIX: Check stock before creating order
             foreach ($validated['items'] as $item) {
@@ -106,7 +116,7 @@ class OrderController extends Controller
                 'city'          => $validated['city'],
                 'address'       => $validated['address'],
                 'notes'         => $validated['notes'] ?? null,
-                'payment_method'=> $validated['payment_method'],
+                'payment_method'=> $paymentMethod,
                 'currency_code' => $validated['currency_code'],
                 'currency_rate' => $validated['currency_rate'],
                 'subtotal_omr'  => round($subtotal, 3),
@@ -166,7 +176,9 @@ class OrderController extends Controller
             return response()->json([
                 'success'      => true,
                 'order_number' => $order->order_number,
-                'message'      => 'Order placed successfully',
+                'message'      => $hasPreorder
+                    ? 'Order request submitted successfully'
+                    : 'Order placed successfully',
             ], 201);
         });
     }

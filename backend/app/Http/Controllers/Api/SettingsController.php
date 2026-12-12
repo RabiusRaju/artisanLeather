@@ -47,7 +47,8 @@ class SettingsController extends Controller
             // Orders
             'orders.free_delivery_threshold' => $settings['orders.free_delivery_threshold'] ?? '0',
             'orders.whatsapp_message'        => $settings['orders.whatsapp_message']    ?? '',
-            'orders.return_policy'           => $settings['orders.return_policy']       ?? 'We accept returns within 14 days of delivery for unused items in original packaging.',
+            'orders.return_policy'           => $settings['orders.return_policy']       ?? 'Eligible ready-to-ship items may be returned within 7 days of delivery if unused and in their original condition and packaging.',
+            'orders.return_policy_ar'        => $settings['orders.return_policy_ar']    ?? 'يمكن إرجاع المنتجات الجاهزة للشحن المؤهلة خلال 7 أيام من تاريخ التوصيل إذا كانت غير مستخدمة وفي حالتها وتغليفها الأصليين.',
 
             // SEO
             'seo.meta_title'                 => $settings['seo.meta_title']             ?? '',
