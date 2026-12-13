@@ -1,0 +1,80 @@
+name: Deploy Staging Backend (Laravel → Hostinger)
+
+on:
+  push:
+    branches: [dev]
+    paths:
+      - 'backend/**'
+      - '.github/workflows/deploy-staging-backend.yml'
+  workflow_dispatch:
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          tools: composer:v2
+          coverage: none
+
+      - name: Install Composer dependencies
+        run: composer install --no-dev --optimize-autoloader --no-interaction --prefer-dist
+
+      - name: Build admin assets
+        run: |
+          if [ -f package.json ]; then
+            npm ci && npm run build || true
+          fi
+
+      - name: Sync application files to staging
+        uses: burnett01/rsync-deployments@7.0.1
+        with:
+          switches: -avzr --delete
+            --exclude='.env'
+            --exclude='.git*'
+            --exclude='storage/app/public'
+            --exclude='storage/logs'
+            --exclude='storage/framework/cache'
+            --exclude='storage/framework/sessions'
+            --exclude='storage/framework/views'
+            --exclude='node_modules'
+            --exclude='tests'
+          path: backend/
+          remote_path: /var/www/artisanleather-staging/backend
+          remote_host: ${{ secrets.HOSTINGER_SSH_HOST }}
+          remote_port: ${{ secrets.HOSTINGER_SSH_PORT }}
+          remote_user: ${{ secrets.HOSTINGER_SSH_USERNAME }}
+          remote_key: ${{ secrets.HOSTINGER_SSH_PRIVATE_KEY }}
+
+      - name: Run staging post-deploy commands
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.HOSTINGER_SSH_HOST }}
+          port: ${{ secrets.HOSTINGER_SSH_PORT }}
+          username: ${{ secrets.HOSTINGER_SSH_USERNAME }}
+          key: ${{ secrets.HOSTINGER_SSH_PRIVATE_KEY }}
+          script_stop: true
+          script: |
+            cd /var/www/artisanleather-staging/backend
+            test -f .env
+            grep -qx 'APP_ENV=staging' .env
+            grep -qx 'DB_DATABASE=artisan_leather_staging' .env
+            grep -qx 'APP_URL=https://api-staging.artisanleatherom.com' .env
+            mkdir -p storage/framework/cache/data storage/framework/sessions storage/framework/views storage/app/public bootstrap/cache
+            chown -R www-data:www-data storage bootstrap/cache
+            chmod -R 775 storage bootstrap/cache
+            php artisan migrate --force
+            php artisan config:cache
+            php artisan route:cache
+            php artisan view:cache
+            php artisan filament:optimize
+            php artisan storage:link || true
