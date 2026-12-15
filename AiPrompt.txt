@@ -1,0 +1,18 @@
+নতুন Blog:
+
+Follow aiAgent/BLOG-AGENT.md.
+Create an SEO-optimized multilingual blog about
+leather care in Oman's climate.
+Prepare the JSON for Filament import.
+
+নতুন Product:
+
+Follow aiAgent/PRODUCT-AGENT.md.
+Create an SEO-optimized product using my
+supplied images and specifications.
+Prepare the JSON for Filament import.
+
+Existing Product Optimization:
+Follow aiAgent/PRODUCT-AGENT.md.
+Optimize the existing product descriptions
+and SEO without changing price or stock.
