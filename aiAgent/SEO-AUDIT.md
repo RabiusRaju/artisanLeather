@@ -2,6 +2,18 @@
 
 Read AGENTS.md and PROJECT-CONTEXT.md. The first task after installation is discovery, not implementation. Do not modify code, databases, configuration, CMS records, credentials, Git, infrastructure or deployment workflows. Do not trigger test orders, write actions, indexing requests or external analytics events.
 
+## Permanent indexed-URL protection
+
+- Treat current product, category and blog URLs/slugs as protected business assets. Do not rename, recreate, unpublish or delete them during an audit or routine correction.
+- Product names, post titles, descriptions, translations and SEO metadata may be corrected only with the existing slug held character-for-character. The application protects existing non-empty slugs in admin edits, JSON imports and model saves; capture and compare the slug before and after any authorized save and treat a difference as a release blocker.
+- Do not recommend or implement canonical, language URL, redirect, crawler routing, robots, sitemap coverage or hreflang changes without a separately approved indexing-change review.
+- Never add `noindex` or `nofollow` to an existing public page as a routine fix. Staging must remain access-protected and non-indexable.
+- Preserve existing content, internal links, metadata and structured data except for the exact correction being reviewed. Do not propose bulk title/meta replacement without page-level evidence and owner approval.
+- Before an index-sensitive recommendation, compare available Search Console indexing and Google-selected canonical data with sitemap entries, normal rendered HTML and crawler/prerender output.
+- Record a before baseline for representative high-value URLs containing HTTP status/redirect chain, canonical, robots meta, title and structured data. Require the same checks after staging implementation. Any unexpected URL, canonical, crawler visibility or indexability change is a release blocker.
+- For an approved technical release, run `node scripts/seo-regression.mjs capture --base-url https://artisanleatherom.com --urls <search-console-export-or-url-list> --output <private-baseline.json>` before implementation, then `node scripts/seo-regression.mjs verify --base-url <staging-origin> --baseline <private-baseline.json> --allow-target-noindex true` after staging deployment. Supply staging Basic Auth through `SEO_BASIC_AUTH_USER` and `SEO_BASIC_AUTH_PASSWORD`, never command-line arguments. The runner compares normal and Googlebot status/redirects, canonical, hreflang, robots, title, structured-data types, sitemap inclusion and prerender output. Hostnames are normalized through path/query comparison; only an added staging `noindex` is treated as an intentional difference. Keep baselines private when they originate from Search Console exports.
+- An approved code change is not approval to deploy, request indexing or alter production.
+
 ## 1. Inventory and import contracts
 
 - Confirm repo architecture and environment/branch without exposing values of secrets.

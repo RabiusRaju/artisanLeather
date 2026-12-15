@@ -21,7 +21,7 @@ This pack supplements the existing developer instructions. It is not a replaceme
 | --- | --- |
 | Plan blog articles | Follow aiAgent/BLOG-AGENT.md and propose five non-duplicate topics with evidence and intent. |
 | Write a blog | Follow aiAgent/BLOG-AGENT.md and JSON-IMPORT.md. Create an import-ready draft for the approved topic using the verified existing Filament schema. |
-| Add product | Follow aiAgent/PRODUCT-AGENT.md and JSON-IMPORT.md. Use the attached product facts/photos and PRODUCT-INPUT.md to create a reviewable import package. |
+| Add product | Follow aiAgent/PRODUCT-AGENT.md, SUPPLIER-REFERENCES.md, IMAGE-ASSET-GUIDELINES.md and JSON-IMPORT.md. Use verified product facts and authorized photos to create a reviewable import package. |
 | Improve existing product | Follow aiAgent/PRODUCT-AGENT.md. Use an export of the exact product and prepare a content-only update; preserve stock, prices, ordering and relationships. |
 | Audit SEO | Follow aiAgent/SEO-AUDIT.md in read-only mode. |
 | Plan next month | Follow aiAgent/CONTENT-PLAN.md and use available Search Console and catalog data. |
@@ -40,5 +40,8 @@ This pack supplements the existing developer instructions. It is not a replaceme
 - [QUALITY-GATE.md](QUALITY-GATE.md): shared checks and handoff report
 - [ROOT-AGENTS-ADDENDUM.md](ROOT-AGENTS-ADDENDUM.md): text to append to root developer instructions
 - [REVIEW-NOTES.md](REVIEW-NOTES.md): integration review and limitations
+- [SUPPLIER-REFERENCES.md](SUPPLIER-REFERENCES.md): unapproved sourcing leads and item-specific supplier verification workflow
+- [DESIGN-REFERENCES.md](DESIGN-REFERENCES.md): original presentation and marketing research boundaries
+- [IMAGE-ASSET-GUIDELINES.md](IMAGE-ASSET-GUIDELINES.md): image rights, fidelity, manifest and approval requirements
 
-Use JSON files generated against the live repository's verified import contract; examples are deliberately not hard-coded into this pack. Keep work products in a user-approved local location outside application/public directories (e.g. a private scratch folder). Do not commit private supplier information, exported business data or credentials.
+Use JSON files generated against the current verified import contract documented in JSON-IMPORT.md and recheck the implementation when the admin importer changes. Product category, stock, status, images and other operational fields remain manual; post publication date and featured image remain manual. Keep work products in a user-approved local location outside application/public directories (e.g. a private scratch folder). Do not commit private supplier information, exported business data or credentials.

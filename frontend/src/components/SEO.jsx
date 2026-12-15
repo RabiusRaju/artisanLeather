@@ -2,7 +2,7 @@ import { Helmet } from 'react-helmet-async'
 
 const SITE_NAME  = 'Artisan Leather'
 const SITE_URL   = 'https://artisanleatherom.com'
-const DEFAULT_DESC = 'Premium handcrafted leather goods — wallets, bags, belts and accessories. Made in Muscat, Oman. Delivered across the GCC.'
+const DEFAULT_DESC = 'Explore premium leather wallets, bags, belts and accessories from Artisan Leather, a leather goods brand based in Muscat, Oman.'
 const DEFAULT_IMG  = `${SITE_URL}/og-image.jpg`
 
 export default function SEO({
@@ -13,7 +13,10 @@ export default function SEO({
   type        = 'website',
   noIndex     = false,
 }) {
-  const fullTitle = title ? `${title} | ${SITE_NAME}` : `${SITE_NAME} — Luxury Leather Goods, Muscat Oman`
+  const hasBrandSuffix = title?.toLocaleLowerCase().includes(SITE_NAME.toLocaleLowerCase())
+  const fullTitle = title
+    ? (hasBrandSuffix ? title : `${title} | ${SITE_NAME}`)
+    : `${SITE_NAME} — Luxury Leather Goods, Muscat Oman`
   const canonical = url ? `${SITE_URL}${url}` : SITE_URL
 
   return (

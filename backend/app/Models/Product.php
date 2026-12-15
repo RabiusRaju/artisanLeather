@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasProtectedSlug;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -48,7 +49,7 @@ use Spatie\Activitylog\Models\Concerns\LogsActivity;
  */
 class Product extends Model
 {
-    use LogsActivity;
+    use HasProtectedSlug, LogsActivity;
 
     protected $fillable = [
         'category_id', 'brand_id', 'name', 'name_ar', 'slug', 'tagline', 'tagline_ar', 'tags', 'tags_ar',
@@ -70,6 +71,11 @@ class Product extends Model
         'tags'             => 'array',
         'tags_ar'          => 'array',
     ];
+
+    protected static function slugSourceAttribute(): string
+    {
+        return 'name';
+    }
 
     public function brand(): BelongsTo
     {

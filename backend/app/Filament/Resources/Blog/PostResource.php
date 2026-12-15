@@ -1,6 +1,7 @@
 <?php
 namespace App\Filament\Resources\Blog;
 
+use App\Support\BlogHtmlSanitizer;
 use App\Filament\Resources\Blog\Pages;
 use App\Models\Post;
 use Filament\Forms\Components\CheckboxList;
@@ -290,9 +291,9 @@ class PostResource extends Resource
                                     ->color('warning')
                                     ->requiresConfirmation()
                                     ->modalHeading('Import post JSON?')
-                                    ->modalDescription('This will fill post form fields from the uploaded JSON. Please review all tabs before saving.')
+                                    ->modalDescription('This will fill post form fields from the uploaded JSON. In partial mode, omitted fields are preserved. Please review all tabs before saving.')
                                     ->modalSubmitActionLabel('Yes, import JSON')
-                                    ->action(function ($get, $set) {
+                                    ->action(function ($get, $set, ?Post $record) {
                                         $set('_post_json_errors', '');
 
                                         $file = $get('_post_json_file');
@@ -315,7 +316,9 @@ class PostResource extends Resource
                                             }
 
                                             $data = self::normalizePostJsonPayload($payload);
-                                            $errors = self::validatePostJsonPayload($data);
+                                            $mode = $get('_post_json_import_mode') ?? 'partial';
+                                            $existingSlug = $record?->getRawOriginal('slug');
+                                            $errors = self::validatePostJsonPayload($data, $mode, $existingSlug);
 
                                             if (! empty($errors)) {
                                                 $message = implode("\n", $errors);
@@ -328,10 +331,12 @@ class PostResource extends Resource
                                                 return;
                                             }
 
-                                            if (($get('_post_json_import_mode') ?? 'partial') === 'replace') {
-                                                self::fillAiFields($set, $data);
+                                            $data = self::sanitizePostJsonPayload($data);
+
+                                            if ($mode === 'replace') {
+                                                self::fillAiFields($set, $data, $existingSlug);
                                             } else {
-                                                self::fillPostJsonFields($set, $data);
+                                                self::fillPostJsonFields($set, $data, $existingSlug);
                                             }
                                             $set('_post_json_file', null);
 
@@ -364,7 +369,11 @@ class PostResource extends Resource
                                 ->label('Title (English)')
                                 ->required()
                                 ->live(onBlur: true)
-                                ->afterStateUpdated(fn($state, $set) => $set('slug', Str::slug($state)))
+                                ->afterStateUpdated(function ($state, $set, ?Post $record): void {
+                                    if (blank($record?->getRawOriginal('slug'))) {
+                                        $set('slug', Str::slug($state));
+                                    }
+                                })
                                 ->placeholder('e.g. How to Care for Your Leather Wallet')
                                 ->columnSpanFull(),
 
@@ -373,7 +382,10 @@ class PostResource extends Resource
                                 ->required()
                                 ->unique(Post::class, 'slug', ignoreRecord: true)
                                 ->prefix('artisanleatherom.com/blog/')
-                                ->helperText('Auto-generated from title. Edit only if needed.')
+                                ->disabled(fn (?Post $record): bool => filled($record?->getRawOriginal('slug')))
+                                ->helperText(fn (?Post $record): string => filled($record?->getRawOriginal('slug'))
+                                    ? 'Protected because this article already has a public URL.'
+                                    : 'Generated from the title when the article is created.')
                                 ->columnSpanFull(),
 
                             Textarea::make('excerpt')
@@ -1176,13 +1188,32 @@ class PostResource extends Resource
         return $data;
     }
 
-    private static function validatePostJsonPayload(array $data): array
+    private static function validatePostJsonPayload(array $data, string $mode = 'replace', ?string $existingSlug = null): array
     {
         $errors = [];
 
-        foreach (['title', 'excerpt', 'content'] as $field) {
-            if (blank($data[$field] ?? null)) {
-                $errors[] = "{$field} is required.";
+        if (filled($existingSlug) && array_key_exists('slug', $data) && $data['slug'] !== $existingSlug) {
+            $errors[] = "slug cannot replace the existing protected URL slug '{$existingSlug}'.";
+        }
+
+        if ($mode === 'partial') {
+            $supportedFields = [
+                'title', 'slug', 'excerpt', 'content',
+                'title_ar', 'excerpt_ar', 'content_ar',
+                'title_bn', 'excerpt_bn', 'content_bn',
+                'tags', 'category', 'author', 'read_time', 'is_published', 'featured_image_alt',
+                'meta_title', 'meta_description', 'meta_title_ar', 'meta_description_ar',
+                'meta_title_bn', 'meta_description_bn',
+            ];
+
+            if (array_intersect(array_keys($data), $supportedFields) === []) {
+                $errors[] = 'Partial import must contain at least one supported field.';
+            }
+        } else {
+            foreach (['title', 'excerpt', 'content'] as $field) {
+                if (blank($data[$field] ?? null)) {
+                    $errors[] = "{$field} is required.";
+                }
             }
         }
 
@@ -1213,7 +1244,18 @@ class PostResource extends Resource
         return $errors;
     }
 
-    private static function fillPostJsonFields($set, array $data): void
+    private static function sanitizePostJsonPayload(array $data): array
+    {
+        foreach (['content', 'content_ar', 'content_bn'] as $field) {
+            if (array_key_exists($field, $data) && is_string($data[$field])) {
+                $data[$field] = BlogHtmlSanitizer::sanitize($data[$field]);
+            }
+        }
+
+        return $data;
+    }
+
+    private static function fillPostJsonFields($set, array $data, ?string $existingSlug = null): void
     {
         foreach ([
             'title', 'slug', 'excerpt', 'content',
@@ -1230,15 +1272,17 @@ class PostResource extends Resource
             }
         }
 
-        if (! array_key_exists('slug', $data) && array_key_exists('title', $data)) {
+        if (filled($existingSlug)) {
+            $set('slug', $existingSlug);
+        } elseif (! array_key_exists('slug', $data) && array_key_exists('title', $data)) {
             $set('slug', Str::slug($data['title'] ?? ''));
         }
     }
 
-    private static function fillAiFields($set, array $data): void
+    private static function fillAiFields($set, array $data, ?string $existingSlug = null): void
     {
         $set('title',            $data['title']            ?? '');
-        $set('slug',             $data['slug']             ?? Str::slug($data['title'] ?? ''));
+        $set('slug',             $existingSlug             ?? $data['slug'] ?? Str::slug($data['title'] ?? ''));
         $set('excerpt',          $data['excerpt']           ?? '');
         $set('content',          $data['content']           ?? '');
         $set('title_ar',         $data['title_ar']          ?? '');

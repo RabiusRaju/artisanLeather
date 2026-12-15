@@ -132,7 +132,24 @@ For article creation, Leather Journal research, product listing content, transla
 - `aiAgent/SEO-AUDIT.md` for SEO investigation.
 - `aiAgent/CONTENT-PLAN.md` for editorial planning.
 - `aiAgent/QUALITY-GATE.md` before handing off any content/import package.
+- `aiAgent/SUPPLIER-REFERENCES.md` for supplier discovery and item-specific sourcing verification.
+- `aiAgent/DESIGN-REFERENCES.md` for original design and presentation research without copying.
+- `aiAgent/IMAGE-ASSET-GUIDELINES.md` before proposing, editing, or using product, blog, or campaign imagery.
 
 The existing root development, privacy, database, Git, staging and deployment rules remain in force. The content workflow supplements them, not overrides them. Read `PROJECT_HANDOFF.md` before substantial work and `DEPLOYMENT.md` before release/infrastructure changes. If the current implementation differs from the documentation, inspect the source, report the discrepancy, and ask for clarification if the difference affects safety or output.
 
 Content-only tasks must use the existing Filament product/post JSON export/import workflow where suitable, rather than modifications to application code or direct database writes. Generate reviewable drafts by default. Verify the actual payload schema from the importer/exporter; never guess it. Images remain manually uploaded. Do not import, publish, change stock/prices, commit, push, deploy or modify production without explicit approval for that specific action/environment. Audit tasks are read-only.
+
+### Existing SEO and Google Index Protection
+
+- Preserve all existing public product, category and blog URLs and slugs. Do not delete, unpublish or recreate indexed records as part of SEO or content work.
+- Treat an existing record's slug as immutable unless the owner separately approves an indexed-URL migration and redirect plan. Changing a product name, post title, description, translation or SEO metadata must not change its saved slug. Record the current slug before editing and verify it is identical before save and after any JSON import.
+- Product and Post creation generates a unique normalized slug. Existing non-empty slugs are protected by the admin form, JSON importer and model save guard; a different incoming slug must be rejected. Still compare the saved slug before and after any authorized content update, and treat any unexpected difference as a release blocker.
+- Do not change canonical URLs, language URL structures, redirects, crawler routing, robots directives, sitemap coverage or hreflang without separate explicit approval.
+- Never introduce `noindex` or `nofollow` on an existing public page without separate explicit approval.
+- Preserve page content, internal links, SEO metadata and structured data outside the specifically approved correction. Never perform bulk title or meta-description replacement by default.
+- Before any index-sensitive implementation, review available Google Search Console indexing and Google-selected canonical evidence alongside the sitemap, rendered HTML and prerender output.
+- Capture a before-and-after baseline for representative important URLs: HTTP status, redirect target, canonical, meta robots, title and structured data. Treat any unexpected URL, canonical, visibility or indexability difference as a release blocker.
+- Use `node scripts/seo-regression.mjs` for approved read-only baseline capture and staging comparison. Include the Search Console indexed-URL export when available; the repository's historical URL list is not a complete inventory of all indexed pages.
+- Keep staging access-protected and non-indexable. Do not weaken staging authentication or indexing safeguards.
+- Deployment always requires explicit owner approval, even after local or staging validation succeeds.

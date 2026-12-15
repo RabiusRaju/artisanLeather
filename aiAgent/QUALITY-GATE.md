@@ -14,6 +14,7 @@ Before delivering any article, product listing or import package, run applicable
 - [ ] Authorized photos, manual image manifest, gallery order, useful localized alt text, actual image constraints verified where possible.
 - [ ] Exact current import format and field mapping verified; parsed valid UTF-8 JSON; no fabricated keys, enum values or IDs.
 - [ ] Correct create/update target and selected tabs; omitted/null/empty semantics checked; protected fields preserved.
+- [ ] Existing record slug captured before editing and unchanged after form population/import; any name/title-triggered slug regeneration was blocked before save.
 - [ ] No source modifications, DB writes, Git pushes, deployments, production changes, unauthorized access, sensitive data or credentials in output.
 - [ ] Actual draft/visibility/import status and approvals documented; no assumed successful action.
 

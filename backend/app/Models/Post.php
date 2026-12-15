@@ -1,14 +1,14 @@
 <?php
 namespace App\Models;
 
+use App\Models\Concerns\HasProtectedSlug;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Str;
 use Spatie\Activitylog\Support\LogOptions;
 use Spatie\Activitylog\Models\Concerns\LogsActivity;
 
 class Post extends Model
 {
-    use LogsActivity;
+    use HasProtectedSlug, LogsActivity;
 
     protected $fillable = [
         'title', 'title_ar', 'title_bn', 'slug', 'excerpt', 'excerpt_ar', 'excerpt_bn',
@@ -25,6 +25,11 @@ class Post extends Model
         'shared_platforms' => 'array',
     ];
 
+    protected static function slugSourceAttribute(): string
+    {
+        return 'title';
+    }
+
     // Scope: only published posts for the public API
     public function scopePublished($query)
     {
@@ -39,9 +44,6 @@ class Post extends Model
             if ($post->isDirty('content')) {
                 $words = str_word_count(strip_tags($post->content));
                 $post->read_time = max(1, (int) ceil($words / 200));
-            }
-            if (empty($post->slug) && $post->title) {
-                $post->slug = Str::slug($post->title);
             }
         });
     }

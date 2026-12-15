@@ -528,7 +528,7 @@ export default function ProductPage() {
 
   const productImage = product.images?.[0]?.url || 'https://artisanleatherom.com/og-image.jpg'
   const seoDesc = product.meta_description
-    || `${product.name} — ${product.tagline || 'Premium handcrafted leather from Artisan Leather, Muscat Oman'}. Price: OMR ${product.price}. Delivery available across Oman and the GCC.`
+    || `${product.name} — ${product.tagline || 'Premium leather goods from Artisan Leather, a brand based in Muscat, Oman'}. Price: OMR ${product.price}.`
   const seoTitle = product.meta_title
     || `${product.name} — Handcrafted Leather`
   const productTags = (product.tags || []).filter(Boolean).slice(0, 5)
