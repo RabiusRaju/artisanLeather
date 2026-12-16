@@ -437,12 +437,8 @@ class PrerenderController extends Controller
         $isArabic = $language === 'ar';
         $url = 'https://artisanleatherom.com/collections' . ($category ? "/{$category}" : '');
         $brandSlug = $request->query('brand');
-        $query = array_filter([
-            'brand' => $brandSlug,
-            'lang' => $isArabic ? 'ar' : null,
-        ]);
-        if ($query !== []) {
-            $url .= '?' . http_build_query($query);
+        if ($brandSlug) {
+            $url .= '?brand=' . $brandSlug;
         }
 
         if (!self::isBot($request)) {
