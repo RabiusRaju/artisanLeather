@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+BACKEND_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+CONFIG_FILE="${STAGING_DB_CONFIG:-${BACKEND_DIR}/.env.staging.local}"
+
+if [[ ! -f "${CONFIG_FILE}" ]]; then
+    echo "Missing staging configuration: ${CONFIG_FILE}" >&2
+    exit 1
+fi
+
+if [[ "$(stat -f '%Lp' "${CONFIG_FILE}" 2>/dev/null || stat -c '%a' "${CONFIG_FILE}")" != "600" ]]; then
+    echo "FAIL: staging configuration permission must be 600." >&2
+    exit 1
+fi
+
+set -a
+# shellcheck disable=SC1090
+source "${CONFIG_FILE}"
+set +a
+
+if [[ "${APP_ENV:-}" != "staging" || "${DB_DATABASE:-}" != "artisan_leather_staging" ]]; then
+    echo "FAIL: target is not positively identified as staging." >&2
+    exit 1
+fi
+
+if [[ "${DB_HOST:-}" != "127.0.0.1" || "${DB_PORT:-}" != "13306" ]]; then
+    echo "FAIL: connection must use the SSH tunnel at 127.0.0.1:13306." >&2
+    exit 1
+fi
+
+MYSQL_BIN="$(command -v mysql || true)"
+if [[ -z "${MYSQL_BIN}" && -x /Applications/XAMPP/xamppfiles/bin/mysql ]]; then
+    MYSQL_BIN=/Applications/XAMPP/xamppfiles/bin/mysql
+fi
+if [[ -z "${MYSQL_BIN}" ]]; then
+    echo "FAIL: mysql client is not installed." >&2
+    exit 1
+fi
+
+TEMP_CNF="$(mktemp)"
+trap 'rm -f "${TEMP_CNF}"' EXIT
+chmod 600 "${TEMP_CNF}"
+cat > "${TEMP_CNF}" <<EOF
+[client]
+host=${DB_HOST}
+port=${DB_PORT}
+user=${DB_USERNAME}
+password=${DB_PASSWORD}
+protocol=TCP
+EOF
+
+database="$(${MYSQL_BIN} --defaults-extra-file="${TEMP_CNF}" -Nse 'SELECT DATABASE()' "${DB_DATABASE}")"
+if [[ "${database}" != "artisan_leather_staging" ]]; then
+    echo "FAIL: connected database identity is ${database:-unknown}." >&2
+    exit 1
+fi
+
+grants="$(${MYSQL_BIN} --defaults-extra-file="${TEMP_CNF}" -Nse 'SHOW GRANTS FOR CURRENT_USER' "${DB_DATABASE}")"
+if grep -Eq 'GRANT (ALL|CREATE|ALTER|DROP|INDEX|REFERENCES|TRIGGER|EVENT|EXECUTE|RELOAD|PROCESS|FILE|SHUTDOWN|SUPER|GRANT OPTION)' <<<"${grants}"; then
+    echo "FAIL: staging user has privileges outside the approved content-management set." >&2
+    exit 1
+fi
+if ! grep -Eq 'GRANT SELECT, INSERT, UPDATE, DELETE ON `artisan_leather_staging`\.\*' <<<"${grants}"; then
+    echo "FAIL: expected staging content-management grant was not found." >&2
+    exit 1
+fi
+
+if ${MYSQL_BIN} --defaults-extra-file="${TEMP_CNF}" -Nse 'SELECT 1 FROM artisan_leather.products LIMIT 1' >/dev/null 2>&1; then
+    echo "FAIL: staging user can access the production database." >&2
+    exit 1
+fi
+
+counts="$(${MYSQL_BIN} --defaults-extra-file="${TEMP_CNF}" -Nse 'SELECT (SELECT COUNT(*) FROM products), (SELECT COUNT(*) FROM posts)' "${DB_DATABASE}")"
+echo "PASS: connected through the local SSH tunnel."
+echo "PASS: database identity is artisan_leather_staging."
+echo "PASS: privileges are limited to SELECT, INSERT, UPDATE and DELETE on staging."
+echo "PASS: production database access is denied."
+echo "READ_ONLY_COUNTS products/posts: ${counts}"

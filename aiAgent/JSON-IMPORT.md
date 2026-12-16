@@ -41,6 +41,26 @@ Use user-approved private output location; do not put exports or content package
 
 No database migrations, seeders, production API mutations, bulk imports or Git deploys are needed to prepare routine blog/product content. Treat actual imports and publication as separate authorized actions.
 
+## Controlled cloud-staging validation
+
+When the owner explicitly requests database-backed staging validation, follow `STAGING-DATABASE.md` and use the staging-only wrapper. File preparation and Filament review remain the default workflow.
+
+```bash
+cd backend
+./bin/staging-db-tunnel
+
+# In another terminal: mandatory identity/privilege check
+./bin/verify-staging-db
+
+# Transactional dry-run; no persistent write
+./bin/artisan-staging-content post ../content-drafts/article.json
+./bin/artisan-staging-content product ../content-drafts/product.json --category=wallets
+```
+
+Use `--mode=partial --record-id=<staging-id>` only for an explicitly identified existing staging record. Omitted fields and current publication/activation status are preserved. A supplied different slug is rejected. Explicit empty Product repeater arrays clear only that supplied repeater during an approved execution; omission preserves it.
+
+`--execute` is never implied by approval to validate. It requires a separate approval naming the exact staging files. The importer cannot connect to production, publish posts, activate products, upload images, set stock, run migrations, or delete records.
+
 ## 5. Verified current Product JSON contract
 
 Verified against `backend/app/Filament/Resources/Products/ProductResource.php`. The importer accepts either the flat object below or the same object under a top-level `product` key. `bullet_points` is accepted as an alias for `details`, and a nested `seo` object is normalized to the supported meta fields. Images are never imported by this JSON workflow.

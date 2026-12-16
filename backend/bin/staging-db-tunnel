@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+BACKEND_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+CONFIG_FILE="${STAGING_DB_CONFIG:-${BACKEND_DIR}/.env.staging.local}"
+
+if [[ ! -f "${CONFIG_FILE}" ]]; then
+    echo "Missing staging configuration: ${CONFIG_FILE}" >&2
+    exit 1
+fi
+
+if [[ "$(stat -f '%Lp' "${CONFIG_FILE}" 2>/dev/null || stat -c '%a' "${CONFIG_FILE}")" != "600" ]]; then
+    echo "Refusing to use ${CONFIG_FILE}: file permission must be 600." >&2
+    exit 1
+fi
+
+set -a
+# shellcheck disable=SC1090
+source "${CONFIG_FILE}"
+set +a
+
+if [[ "${APP_ENV:-}" != "staging" || "${DB_DATABASE:-}" != "artisan_leather_staging" ]]; then
+    echo "Refusing tunnel: configuration is not positively identified as staging." >&2
+    exit 1
+fi
+
+if [[ "${DB_HOST:-}" != "127.0.0.1" || "${DB_PORT:-}" != "13306" ]]; then
+    echo "Refusing tunnel: expected local endpoint 127.0.0.1:13306." >&2
+    exit 1
+fi
+
+SSH_TARGET="${SSH_USER}@${SSH_HOST}"
+SSH_OPTIONS=(
+    -o BatchMode=yes
+    -o ExitOnForwardFailure=yes
+    -p "${SSH_PORT}"
+    -L "127.0.0.1:${DB_PORT}:127.0.0.1:3306"
+)
+
+if [[ "${1:-}" == "--background" ]]; then
+    ssh -f -N "${SSH_OPTIONS[@]}" "${SSH_TARGET}"
+    echo "Staging tunnel started on 127.0.0.1:${DB_PORT}."
+    exit 0
+fi
+
+echo "Opening staging tunnel on 127.0.0.1:${DB_PORT}; press Ctrl-C to close it."
+exec ssh -N "${SSH_OPTIONS[@]}" "${SSH_TARGET}"

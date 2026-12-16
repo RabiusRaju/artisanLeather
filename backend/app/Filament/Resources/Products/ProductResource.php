@@ -6,6 +6,7 @@ use App\Filament\Resources\Products\Pages;
 use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Product;
+use App\Support\ContentJsonImport;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\ColorPicker;
 use Filament\Forms\Components\FileUpload;
@@ -1629,100 +1630,12 @@ class ProductResource extends Resource
 
     private static function normalizeProductJsonPayload(array $payload): array
     {
-        $data = is_array($payload['product'] ?? null) ? $payload['product'] : $payload;
-
-        if (is_array($data['seo'] ?? null)) {
-            $data['meta_title'] ??= $data['seo']['meta_title'] ?? $data['seo']['title'] ?? null;
-            $data['meta_description'] ??= $data['seo']['meta_description'] ?? $data['seo']['description'] ?? null;
-            $data['meta_title_ar'] ??= $data['seo']['meta_title_ar'] ?? $data['seo']['title_ar'] ?? null;
-            $data['meta_description_ar'] ??= $data['seo']['meta_description_ar'] ?? $data['seo']['description_ar'] ?? null;
-        }
-
-        if (! isset($data['details']) && isset($data['bullet_points'])) {
-            $data['details'] = $data['bullet_points'];
-        }
-
-        return $data;
+        return ContentJsonImport::normalizeProduct($payload);
     }
 
     private static function validateProductJsonPayload(array $data, string $mode = 'replace', ?string $existingSlug = null): array
     {
-        $errors = [];
-
-        if (filled($existingSlug) && array_key_exists('slug', $data) && $data['slug'] !== $existingSlug) {
-            $errors[] = "slug cannot replace the existing protected URL slug '{$existingSlug}'.";
-        }
-
-        if ($mode === 'partial') {
-            $supportedFields = [
-                'name', 'name_ar', 'slug', 'sku', 'tagline', 'tagline_ar', 'tags', 'tags_ar',
-                'description', 'description_ar', 'story_title', 'story_title_ar', 'story_body', 'story_body_ar',
-                'material', 'material_ar', 'leather_type', 'leather_type_ar', 'origin', 'origin_ar',
-                'care', 'care_ar', 'shipping', 'shipping_ar', 'price', 'cta_type', 'cta_label', 'cta_label_ar',
-                'cta_note', 'cta_note_ar', 'youtube_video_url', 'dimensions', 'dimensions_ar',
-                'meta_title', 'meta_description', 'meta_title_ar', 'meta_description_ar',
-                'details', 'colors', 'specifications', 'faqs',
-            ];
-
-            if (array_intersect(array_keys($data), $supportedFields) === []) {
-                $errors[] = 'Partial import must contain at least one supported field.';
-            }
-        } else {
-            foreach (['name', 'description'] as $field) {
-                if (blank($data[$field] ?? null)) {
-                    $errors[] = "{$field} is required.";
-                }
-            }
-        }
-
-        if (isset($data['price']) && ! is_numeric($data['price'])) {
-            $errors[] = 'price must be a number, e.g. 24.000.';
-        }
-
-        if (isset($data['cta_type']) && ! in_array($data['cta_type'], ['add_to_cart', 'pre_order', 'enquire_only', 'sold_out'], true)) {
-            $errors[] = 'cta_type must be one of: add_to_cart, pre_order, enquire_only, sold_out.';
-        }
-
-        foreach (['tags', 'tags_ar', 'details', 'colors', 'specifications', 'faqs'] as $field) {
-            if (isset($data[$field]) && ! is_array($data[$field])) {
-                $errors[] = "{$field} must be an array.";
-            }
-        }
-
-        foreach (($data['colors'] ?? []) as $index => $color) {
-            if (! is_array($color)) {
-                $errors[] = "colors[$index] must be an object.";
-                continue;
-            }
-
-            if (blank($color['name'] ?? null)) {
-                $errors[] = "colors[$index].name is required.";
-            }
-
-            if (blank($color['hex'] ?? null) || ! preg_match('/^#[0-9A-Fa-f]{6}$/', (string) $color['hex'])) {
-                $errors[] = "colors[$index].hex must be a valid HEX color, e.g. #8B4513.";
-            }
-        }
-
-        foreach (($data['details'] ?? []) as $index => $detail) {
-            if (! is_array($detail) || blank($detail['detail'] ?? null)) {
-                $errors[] = "details[$index].detail is required.";
-            }
-        }
-
-        foreach (($data['specifications'] ?? []) as $index => $specification) {
-            if (! is_array($specification) || blank($specification['label'] ?? null) || blank($specification['value'] ?? null)) {
-                $errors[] = "specifications[$index] requires label and value.";
-            }
-        }
-
-        foreach (($data['faqs'] ?? []) as $index => $faq) {
-            if (! is_array($faq) || blank($faq['question'] ?? null) || blank($faq['answer'] ?? null)) {
-                $errors[] = "faqs[$index] requires question and answer.";
-            }
-        }
-
-        return $errors;
+        return ContentJsonImport::validateProduct($data, $mode, $existingSlug);
     }
 
     private static function fillProductJsonFields($set, $get, array $data, ?string $existingSlug = null): void

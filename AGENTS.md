@@ -153,3 +153,23 @@ Content-only tasks must use the existing Filament product/post JSON export/impor
 - Use `node scripts/seo-regression.mjs` for approved read-only baseline capture and staging comparison. Include the Search Console indexed-URL export when available; the repository's historical URL list is not a complete inventory of all indexed pages.
 - Keep staging access-protected and non-indexable. Do not weaken staging authentication or indexing safeguards.
 - Deployment always requires explicit owner approval, even after local or staging validation succeeds.
+
+### Controlled staging content imports
+
+- Direct content imports are staging-only and must follow `aiAgent/STAGING-DATABASE.md`.
+- Use `backend/bin/artisan-staging-content`; never invoke the importer with production credentials or a public MySQL endpoint.
+- Dry-run is mandatory first and is the default. `--execute` requires separate owner approval for the exact files and staging operation.
+- New posts remain unpublished and new products remain inactive. Images, stock, publication dates, and operational statuses remain manual.
+- Existing updates require `--record-id`; partial imports preserve omitted fields, existing status, and the exact saved slug.
+- Never use the controlled importer to run migrations, seeders, bulk deletion, publication, or production writes.
+
+### Local-to-Staging Content Database Access
+
+- Read `aiAgent/STAGING-DATABASE.md` before any local-to-staging database operation.
+- Access staging MySQL only through the SSH tunnel at `127.0.0.1:13306`; never expose or connect directly to public port `3306`.
+- Use only the dedicated staging content user, restricted to `SELECT`, `INSERT`, `UPDATE`, and `DELETE` on `artisan_leather_staging`.
+- The local staging credential file is `backend/.env.staging.local`. It must remain git-ignored, permission `600`, and must never be printed, copied into reports, or committed.
+- Every workflow must positively verify `APP_ENV=staging`, `DB_DATABASE=artisan_leather_staging`, the tunnel endpoint, and denied production-schema access before any write.
+- Begin with `backend/bin/verify-staging-db`. Dry-run validation and separate owner approval are required before content insertion or modification.
+- Local-to-staging database access does not replace deployed staging application, admin, API, crawler, or storefront testing.
+- Production database access is prohibited for this workflow. Never reuse production application credentials, run migrations/seeders, or use raw SQL/query-builder content updates.

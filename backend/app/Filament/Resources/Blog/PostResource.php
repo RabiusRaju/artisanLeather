@@ -1,7 +1,7 @@
 <?php
 namespace App\Filament\Resources\Blog;
 
-use App\Support\BlogHtmlSanitizer;
+use App\Support\ContentJsonImport;
 use App\Filament\Resources\Blog\Pages;
 use App\Models\Post;
 use Filament\Forms\Components\CheckboxList;
@@ -1174,85 +1174,17 @@ class PostResource extends Resource
 
     private static function normalizePostJsonPayload(array $payload): array
     {
-        $data = is_array($payload['post'] ?? null) ? $payload['post'] : $payload;
-
-        if (is_array($data['seo'] ?? null)) {
-            $data['meta_title'] ??= $data['seo']['meta_title'] ?? $data['seo']['title'] ?? null;
-            $data['meta_description'] ??= $data['seo']['meta_description'] ?? $data['seo']['description'] ?? null;
-            $data['meta_title_ar'] ??= $data['seo']['meta_title_ar'] ?? $data['seo']['title_ar'] ?? null;
-            $data['meta_description_ar'] ??= $data['seo']['meta_description_ar'] ?? $data['seo']['description_ar'] ?? null;
-            $data['meta_title_bn'] ??= $data['seo']['meta_title_bn'] ?? $data['seo']['title_bn'] ?? null;
-            $data['meta_description_bn'] ??= $data['seo']['meta_description_bn'] ?? $data['seo']['description_bn'] ?? null;
-        }
-
-        return $data;
+        return ContentJsonImport::normalizePost($payload);
     }
 
     private static function validatePostJsonPayload(array $data, string $mode = 'replace', ?string $existingSlug = null): array
     {
-        $errors = [];
-
-        if (filled($existingSlug) && array_key_exists('slug', $data) && $data['slug'] !== $existingSlug) {
-            $errors[] = "slug cannot replace the existing protected URL slug '{$existingSlug}'.";
-        }
-
-        if ($mode === 'partial') {
-            $supportedFields = [
-                'title', 'slug', 'excerpt', 'content',
-                'title_ar', 'excerpt_ar', 'content_ar',
-                'title_bn', 'excerpt_bn', 'content_bn',
-                'tags', 'category', 'author', 'read_time', 'is_published', 'featured_image_alt',
-                'meta_title', 'meta_description', 'meta_title_ar', 'meta_description_ar',
-                'meta_title_bn', 'meta_description_bn',
-            ];
-
-            if (array_intersect(array_keys($data), $supportedFields) === []) {
-                $errors[] = 'Partial import must contain at least one supported field.';
-            }
-        } else {
-            foreach (['title', 'excerpt', 'content'] as $field) {
-                if (blank($data[$field] ?? null)) {
-                    $errors[] = "{$field} is required.";
-                }
-            }
-        }
-
-        if (isset($data['category']) && ! in_array($data['category'], ['care-guide', 'style-tips', 'leather-knowledge', 'news', 'general'], true)) {
-            $errors[] = 'category must be one of: care-guide, style-tips, leather-knowledge, news, general.';
-        }
-
-        if (isset($data['read_time']) && (! is_numeric($data['read_time']) || (int) $data['read_time'] < 1)) {
-            $errors[] = 'read_time must be a positive number.';
-        }
-
-        if (isset($data['tags']) && ! is_array($data['tags'])) {
-            $errors[] = 'tags must be an array.';
-        }
-
-        foreach (['meta_title', 'meta_title_ar', 'meta_title_bn'] as $field) {
-            if (isset($data[$field]) && mb_strlen((string) $data[$field]) > 70) {
-                $errors[] = "{$field} should be 70 characters or less.";
-            }
-        }
-
-        foreach (['meta_description', 'meta_description_ar', 'meta_description_bn'] as $field) {
-            if (isset($data[$field]) && mb_strlen((string) $data[$field]) > 170) {
-                $errors[] = "{$field} should be 170 characters or less.";
-            }
-        }
-
-        return $errors;
+        return ContentJsonImport::validatePost($data, $mode, $existingSlug);
     }
 
     private static function sanitizePostJsonPayload(array $data): array
     {
-        foreach (['content', 'content_ar', 'content_bn'] as $field) {
-            if (array_key_exists($field, $data) && is_string($data[$field])) {
-                $data[$field] = BlogHtmlSanitizer::sanitize($data[$field]);
-            }
-        }
-
-        return $data;
+        return ContentJsonImport::sanitizePost($data);
     }
 
     private static function fillPostJsonFields($set, array $data, ?string $existingSlug = null): void

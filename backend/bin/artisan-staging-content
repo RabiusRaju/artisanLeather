@@ -1,0 +1,12 @@
+#!/bin/zsh
+set -euo pipefail
+
+ROOT="${0:A:h:h}"
+ENV_FILE="$ROOT/.env.staging.local"
+
+[[ -f "$ENV_FILE" ]] || { echo "Missing $ENV_FILE" >&2; exit 1; }
+[[ "$(stat -f '%Lp' "$ENV_FILE")" == "600" ]] || { echo "Refusing: $ENV_FILE must have permission 600." >&2; exit 1; }
+
+export MAIL_MAILER=log QUEUE_CONNECTION=sync BROADCAST_CONNECTION=null CACHE_STORE=array SESSION_DRIVER=array
+cd "$ROOT"
+exec php artisan --env=staging.local content:import-staging "$@"
