@@ -47,6 +47,46 @@ class PostJsonImportTest extends TestCase
         $this->assertSame('عنوان عربي', $state['meta_title_ar']);
     }
 
+    public function test_featured_image_metadata_accepts_localized_values_and_explicit_nulls(): void
+    {
+        $payload = [
+            'featured_image_alt' => 'English image description',
+            'featured_image_alt_ar' => 'وصف الصورة بالعربية',
+            'featured_image_alt_bn' => 'বাংলা ছবির বর্ণনা',
+            'featured_image_caption' => null,
+            'featured_image_caption_ar' => '',
+            'featured_image_caption_bn' => 'বাংলা ক্যাপশন',
+            'featured_image_source' => 'ai_generated',
+        ];
+
+        $this->assertSame([], $this->validate($payload, 'partial'));
+
+        $state = ['featured_image_caption' => 'Existing caption'];
+        $set = function (string $field, mixed $value) use (&$state): void {
+            $state[$field] = $value;
+        };
+        $method = new ReflectionMethod(PostResource::class, 'fillPostJsonFields');
+        $method->invoke(null, $set, ['featured_image_caption' => null]);
+
+        $this->assertArrayHasKey('featured_image_caption', $state);
+        $this->assertNull($state['featured_image_caption']);
+    }
+
+    public function test_featured_image_metadata_rejects_invalid_types_lengths_and_sources(): void
+    {
+        $errors = $this->validate([
+            'featured_image_alt_ar' => str_repeat('ا', 126),
+            'featured_image_caption_bn' => str_repeat('ক', 501),
+            'featured_image_alt_bn' => ['not', 'a', 'string'],
+            'featured_image_source' => 'unknown',
+        ], 'partial');
+
+        $this->assertContains('featured_image_alt_ar should be 125 characters or less.', $errors);
+        $this->assertContains('featured_image_caption_bn should be 500 characters or less.', $errors);
+        $this->assertContains('featured_image_alt_bn must be a string or null.', $errors);
+        $this->assertContains('featured_image_source must be photograph, ai_generated, or null.', $errors);
+    }
+
     public function test_import_payload_sanitizes_each_supported_language_body(): void
     {
         $method = new ReflectionMethod(PostResource::class, 'sanitizePostJsonPayload');

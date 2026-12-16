@@ -12,7 +12,10 @@ class Post extends Model
 
     protected $fillable = [
         'title', 'title_ar', 'title_bn', 'slug', 'excerpt', 'excerpt_ar', 'excerpt_bn',
-        'content', 'content_ar', 'content_bn', 'featured_image', 'featured_image_alt', 'category', 'tags',
+        'content', 'content_ar', 'content_bn', 'featured_image',
+        'featured_image_alt', 'featured_image_alt_ar', 'featured_image_alt_bn',
+        'featured_image_caption', 'featured_image_caption_ar', 'featured_image_caption_bn',
+        'featured_image_source', 'category', 'tags',
         'author', 'meta_title', 'meta_description',
         'meta_title_ar', 'meta_description_ar', 'meta_title_bn', 'meta_description_bn',
         'is_published', 'published_at', 'read_time', 'shared_platforms',

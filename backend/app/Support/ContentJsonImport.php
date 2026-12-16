@@ -134,6 +134,25 @@ final class ContentJsonImport
                 $errors[] = "{$field} should be 170 characters or less.";
             }
         }
+        foreach (['featured_image_alt', 'featured_image_alt_ar', 'featured_image_alt_bn'] as $field) {
+            if (array_key_exists($field, $data) && $data[$field] !== null && ! is_string($data[$field])) {
+                $errors[] = "{$field} must be a string or null.";
+            } elseif (isset($data[$field]) && mb_strlen($data[$field]) > 125) {
+                $errors[] = "{$field} should be 125 characters or less.";
+            }
+        }
+        foreach (['featured_image_caption', 'featured_image_caption_ar', 'featured_image_caption_bn'] as $field) {
+            if (array_key_exists($field, $data) && $data[$field] !== null && ! is_string($data[$field])) {
+                $errors[] = "{$field} must be a string or null.";
+            } elseif (isset($data[$field]) && mb_strlen($data[$field]) > 500) {
+                $errors[] = "{$field} should be 500 characters or less.";
+            }
+        }
+        if (array_key_exists('featured_image_source', $data)
+            && $data['featured_image_source'] !== null
+            && ! in_array($data['featured_image_source'], ['photograph', 'ai_generated'], true)) {
+            $errors[] = 'featured_image_source must be photograph, ai_generated, or null.';
+        }
 
         return $errors;
     }
@@ -156,6 +175,17 @@ final class ContentJsonImport
 
     public static function postFields(): array
     {
-        return ['title', 'slug', 'excerpt', 'content', 'title_ar', 'excerpt_ar', 'content_ar', 'title_bn', 'excerpt_bn', 'content_bn', 'tags', 'category', 'author', 'read_time', 'is_published', 'featured_image_alt', 'meta_title', 'meta_description', 'meta_title_ar', 'meta_description_ar', 'meta_title_bn', 'meta_description_bn'];
+        return [
+            'title', 'slug', 'excerpt', 'content',
+            'title_ar', 'excerpt_ar', 'content_ar',
+            'title_bn', 'excerpt_bn', 'content_bn',
+            'tags', 'category', 'author', 'read_time', 'is_published',
+            'featured_image_alt', 'featured_image_alt_ar', 'featured_image_alt_bn',
+            'featured_image_caption', 'featured_image_caption_ar', 'featured_image_caption_bn',
+            'featured_image_source',
+            'meta_title', 'meta_description',
+            'meta_title_ar', 'meta_description_ar',
+            'meta_title_bn', 'meta_description_bn',
+        ];
     }
 }

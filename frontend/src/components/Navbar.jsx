@@ -133,6 +133,7 @@ export default function Navbar() {
                     {[
                       { code: 'en', label: 'English', native: 'English' },
                       { code: 'ar', label: 'Arabic',  native: 'عربي' },
+                      { code: 'bn', label: 'Bangla',  native: 'বাংলা' },
                     ].map((lang) => (
                       <button
                         key={lang.code}

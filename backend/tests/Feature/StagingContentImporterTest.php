@@ -5,11 +5,13 @@ namespace Tests\Feature;
 use App\Models\Category;
 use App\Models\Post;
 use App\Models\Product;
+use App\Http\Controllers\Api\PostController;
 use App\Services\StagingContentImporter;
 use App\Support\StagingDatabaseGuard;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Http\Request;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -46,6 +48,10 @@ class StagingContentImporterTest extends TestCase
         $this->assertFalse($post->is_published);
         $this->assertNull($post->published_at);
         $this->assertSame('শিরোনাম', $post->title_bn);
+        $this->assertSame('وصف الصورة', $post->featured_image_alt_ar);
+        $this->assertSame('বাংলা ছবির বর্ণনা', $post->featured_image_alt_bn);
+        $this->assertSame('English editorial caption.', $post->featured_image_caption);
+        $this->assertSame('ai_generated', $post->featured_image_source);
         $this->assertStringNotContainsString('<script', $post->content);
     }
 
@@ -75,6 +81,96 @@ class StagingContentImporterTest extends TestCase
         $this->assertSame('existing-post', $post->fresh()->slug);
         $this->assertSame('Keep this excerpt.', $post->fresh()->excerpt);
         $this->assertTrue($post->fresh()->is_published);
+    }
+
+    public function test_partial_image_metadata_updates_preserve_omitted_fields_and_status(): void
+    {
+        $post = Post::create([
+            'title' => 'Image Metadata Post',
+            'excerpt' => 'Excerpt.',
+            'content' => '<p>Content.</p>',
+            'featured_image_alt' => 'Existing English ALT',
+            'featured_image_caption' => 'Existing caption',
+            'is_published' => true,
+            'published_at' => now()->subDay(),
+        ]);
+
+        $this->importer->import('post', [
+            'featured_image_alt_ar' => 'وصف عربي',
+            'featured_image_alt_bn' => 'বাংলা বর্ণনা',
+            'featured_image_caption' => null,
+            'featured_image_source' => 'ai_generated',
+        ], 'partial', $post->id, null, true);
+
+        $post->refresh();
+        $this->assertSame('Existing English ALT', $post->featured_image_alt);
+        $this->assertSame('وصف عربي', $post->featured_image_alt_ar);
+        $this->assertSame('বাংলা বর্ণনা', $post->featured_image_alt_bn);
+        $this->assertNull($post->featured_image_caption);
+        $this->assertSame('ai_generated', $post->featured_image_source);
+        $this->assertTrue($post->is_published);
+        $this->assertSame('image-metadata-post', $post->slug);
+    }
+
+    public function test_post_api_localizes_image_metadata_and_varies_by_language(): void
+    {
+        $post = Post::create([
+            'title' => 'Localized Image Post',
+            'title_ar' => 'مقال صورة محلية',
+            'title_bn' => 'লোকালাইজড ছবির পোস্ট',
+            'excerpt' => 'Excerpt.',
+            'content' => '<p>Content.</p>',
+            'featured_image_alt' => 'English ALT',
+            'featured_image_alt_ar' => 'النص البديل العربي',
+            'featured_image_alt_bn' => 'বাংলা ALT',
+            'featured_image_caption' => 'English caption',
+            'featured_image_caption_ar' => 'تعليق عربي',
+            'featured_image_caption_bn' => 'বাংলা ক্যাপশন',
+            'featured_image_source' => 'ai_generated',
+            'is_published' => true,
+            'published_at' => now()->subDay(),
+        ]);
+
+        $controller = app(PostController::class);
+        $expectations = [
+            'en' => ['English ALT', 'English caption', 'AI-generated illustration. Not an actual Artisan Leather product photograph.'],
+            'ar' => ['النص البديل العربي', 'تعليق عربي', 'صورة توضيحية مولّدة بالذكاء الاصطناعي، وليست صورة فعلية لأحد منتجات Artisan Leather.'],
+            'bn' => ['বাংলা ALT', 'বাংলা ক্যাপশন', 'এআই দিয়ে তৈরি উদাহরণমূলক ছবি; এটি Artisan Leather-এর প্রকৃত পণ্যের ছবি নয়।'],
+        ];
+
+        foreach ($expectations as $locale => [$alt, $caption, $disclosure]) {
+            $request = Request::create('/api/v1/posts/' . $post->slug, 'GET');
+            $request->headers->set('Accept-Language', $locale);
+            $response = $controller->show($request, $post->slug);
+            $data = $response->getData(true)['data'];
+
+            $this->assertSame($alt, $data['featured_image_alt']);
+            $this->assertSame($caption, $data['featured_image_caption']);
+            $this->assertSame($disclosure, $data['featured_image_disclosure']);
+            $this->assertSame('Accept-Language', $response->headers->get('Vary'));
+        }
+    }
+
+    public function test_post_api_falls_back_to_english_alt_without_falling_back_captions(): void
+    {
+        $post = Post::create([
+            'title' => 'Legacy Image Post',
+            'title_ar' => 'مقال قديم',
+            'excerpt' => 'Excerpt.',
+            'content' => '<p>Content.</p>',
+            'featured_image_alt' => 'Legacy English ALT',
+            'featured_image_caption' => 'English-only caption',
+            'is_published' => true,
+            'published_at' => now()->subDay(),
+        ]);
+        $request = Request::create('/api/v1/posts/' . $post->slug, 'GET');
+        $request->headers->set('Accept-Language', 'ar-OM');
+
+        $data = app(PostController::class)->show($request, $post->slug)->getData(true)['data'];
+
+        $this->assertSame('Legacy English ALT', $data['featured_image_alt']);
+        $this->assertNull($data['featured_image_caption']);
+        $this->assertNull($data['featured_image_disclosure']);
     }
 
     public function test_different_existing_slug_and_duplicate_creation_are_rejected(): void
@@ -144,6 +240,13 @@ class StagingContentImporterTest extends TestCase
             'content' => '<p>English content.</p><script>alert(1)</script>',
             'content_ar' => '<p>محتوى عربي.</p>',
             'content_bn' => '<p>বাংলা বিষয়বস্তু।</p>',
+            'featured_image_alt' => 'English image description',
+            'featured_image_alt_ar' => 'وصف الصورة',
+            'featured_image_alt_bn' => 'বাংলা ছবির বর্ণনা',
+            'featured_image_caption' => 'English editorial caption.',
+            'featured_image_caption_ar' => 'تعليق تحريري.',
+            'featured_image_caption_bn' => 'বাংলা সম্পাদকীয় ক্যাপশন।',
+            'featured_image_source' => 'ai_generated',
             'category' => 'general',
             'is_published' => true,
         ], $overrides);
@@ -196,6 +299,12 @@ class StagingContentImporterTest extends TestCase
             $table->longText('content_bn')->nullable();
             $table->string('featured_image')->nullable();
             $table->string('featured_image_alt')->nullable();
+            $table->string('featured_image_alt_ar', 125)->nullable();
+            $table->string('featured_image_alt_bn', 125)->nullable();
+            $table->text('featured_image_caption')->nullable();
+            $table->text('featured_image_caption_ar')->nullable();
+            $table->text('featured_image_caption_bn')->nullable();
+            $table->string('featured_image_source', 30)->nullable();
             $table->string('category')->default('general');
             $table->json('tags')->nullable();
             $table->string('author')->default('Artisan Leather');

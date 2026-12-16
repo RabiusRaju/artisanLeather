@@ -138,6 +138,12 @@ Verified against `backend/app/Filament/Resources/Blog/PostResource.php`. The imp
   "tags": ["tag"],
   "is_published": false,
   "featured_image_alt": "Optional English alt text",
+  "featured_image_alt_ar": "Optional Arabic alt text, maximum 125 characters",
+  "featured_image_alt_bn": "Optional Bangla alt text, maximum 125 characters",
+  "featured_image_caption": "Optional English caption, maximum 500 characters",
+  "featured_image_caption_ar": "Optional Arabic caption, maximum 500 characters",
+  "featured_image_caption_bn": "Optional Bangla caption, maximum 500 characters",
+  "featured_image_source": "photograph | ai_generated | null",
   "meta_title": "Optional English title, maximum 70 characters",
   "meta_description": "Optional English description, maximum 170 characters",
   "meta_title_ar": "Optional Arabic title, maximum 70 characters",
@@ -151,6 +157,8 @@ Verified against `backend/app/Filament/Resources/Blog/PostResource.php`. The imp
 ```
 
 Manual Post steps after import: upload and verify the authorized featured image; review category, author, tags and publication status; set or confirm `published_at`; then review all English, Arabic and supported Bangla tabs before saving. `published_at` is not imported. Public visibility requires both a published toggle and an eligible publication date. English content save recalculates read time, so imported `read_time` is advisory. Partial mode validates supplied supported fields and preserves omitted fields; complete/replace mode requires English title, excerpt and content. Imported English, Arabic and Bangla body HTML is sanitized server-side before it fills the form, but editorial review remains required.
+
+Featured-image metadata is independent from the image upload. `featured_image_source` controls a standard localized public disclosure only; it does not prove ownership, permission, provenance, or commercial-use authorization. Use `photograph` only for an approved photographic/editorial composition and `ai_generated` for generated editorial imagery. Do not repeat the standard AI disclosure inside a caption. Omitted metadata fields remain unchanged in partial mode, while explicit `null` values clear only the supplied field.
 
 Existing Post rule: importing `title` without `slug` preserves the saved slug, and a different incoming slug is rejected. Include the exported slug when practical for a clear review diff and verify it before save. For a new Post only, omission intentionally allows unique slug generation during initial creation.
 

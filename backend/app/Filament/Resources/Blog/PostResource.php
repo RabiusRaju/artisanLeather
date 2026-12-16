@@ -476,10 +476,25 @@ class PostResource extends Resource
                                 ->helperText('Recommended: 1200×630px (16:9). Shown in blog listing and social shares. Max 5MB.')
                                 ->columnSpanFull(),
                             TextInput::make('featured_image_alt')
-                                ->label('Cover Image ALT Text')
+                                ->label('Cover Image ALT Text (English)')
                                 ->placeholder('e.g. Turkish leather industry marketing event speaker portrait')
                                 ->helperText('Describe the cover image for Google Images and accessibility.')
                                 ->maxLength(125)
+                                ->columnSpanFull(),
+                            Textarea::make('featured_image_caption')
+                                ->label('Cover Image Caption (English)')
+                                ->helperText('Optional editorial context shown below the featured image.')
+                                ->rows(2)
+                                ->maxLength(500)
+                                ->columnSpanFull(),
+                            Select::make('featured_image_source')
+                                ->label('Image Source Classification')
+                                ->options([
+                                    'photograph' => 'Photograph',
+                                    'ai_generated' => 'AI-generated illustration',
+                                ])
+                                ->placeholder('Not classified')
+                                ->helperText('Optional. This classification controls disclosure only; it does not confirm ownership, permission, or commercial-use rights.')
                                 ->columnSpanFull(),
                         ]),
 
@@ -515,6 +530,21 @@ class PostResource extends Resource
                                 ->label('Video Preview')
                                 ->content(fn($get) => new HtmlString(VideoEmbedder::extractEmbeds($get('content_ar') ?? '')))
                                 ->visible(fn($get) => VideoEmbedder::hasVideoLinks($get('content_ar') ?? ''))
+                                ->columnSpanFull(),
+
+                            TextInput::make('featured_image_alt_ar')
+                                ->label('النص البديل للصورة المميزة')
+                                ->helperText('وصف موجز ودقيق للصورة لقارئات الشاشة ونتائج بحث الصور.')
+                                ->maxLength(125)
+                                ->extraInputAttributes(['dir' => 'rtl'])
+                                ->columnSpanFull(),
+
+                            Textarea::make('featured_image_caption_ar')
+                                ->label('تعليق الصورة المميزة')
+                                ->helperText('اختياري. يظهر أسفل الصورة المميزة.')
+                                ->rows(2)
+                                ->maxLength(500)
+                                ->extraInputAttributes(['dir' => 'rtl'])
                                 ->columnSpanFull(),
                         ]),
 
@@ -597,6 +627,19 @@ class PostResource extends Resource
                                 ->label('Video Preview')
                                 ->content(fn($get) => new HtmlString(VideoEmbedder::extractEmbeds($get('content_bn') ?? '')))
                                 ->visible(fn($get) => VideoEmbedder::hasVideoLinks($get('content_bn') ?? ''))
+                                ->columnSpanFull(),
+
+                            TextInput::make('featured_image_alt_bn')
+                                ->label('ফিচার্ড ছবির ALT টেক্সট')
+                                ->helperText('স্ক্রিন রিডার ও ইমেজ সার্চের জন্য ছবিটি সংক্ষেপে ও নির্ভুলভাবে বর্ণনা করুন।')
+                                ->maxLength(125)
+                                ->columnSpanFull(),
+
+                            Textarea::make('featured_image_caption_bn')
+                                ->label('ফিচার্ড ছবির ক্যাপশন')
+                                ->helperText('ঐচ্ছিক। ফিচার্ড ছবির নিচে দেখানো হবে।')
+                                ->rows(2)
+                                ->maxLength(500)
                                 ->columnSpanFull(),
                         ]),
 
@@ -1105,6 +1148,12 @@ class PostResource extends Resource
             'tags' => ['leather care', 'wallet', 'Oman'],
             'is_published' => false,
             'featured_image_alt' => 'Premium leather wallet care guide | Artisan Leather Oman',
+            'featured_image_alt_ar' => 'دليل العناية بمحفظة جلدية فاخرة من Artisan Leather Oman',
+            'featured_image_alt_bn' => 'Artisan Leather Oman-এর প্রিমিয়াম লেদার ওয়ালেট যত্ন নির্দেশিকা',
+            'featured_image_caption' => null,
+            'featured_image_caption_ar' => null,
+            'featured_image_caption_bn' => null,
+            'featured_image_source' => null,
             'meta_title' => 'How to Care for Leather Wallets | Artisan Leather Oman',
             'meta_description' => 'Learn how to clean, condition, store, and protect your leather wallet with expert tips from Artisan Leather Oman.',
             'meta_title_ar' => 'كيفية العناية بالمحافظ الجلدية | Artisan Leather',
@@ -1139,6 +1188,12 @@ class PostResource extends Resource
             'tags' => array_values($get('tags') ?? []),
             'is_published' => (bool) $get('is_published'),
             'featured_image_alt' => $get('featured_image_alt'),
+            'featured_image_alt_ar' => $get('featured_image_alt_ar'),
+            'featured_image_alt_bn' => $get('featured_image_alt_bn'),
+            'featured_image_caption' => $get('featured_image_caption'),
+            'featured_image_caption_ar' => $get('featured_image_caption_ar'),
+            'featured_image_caption_bn' => $get('featured_image_caption_bn'),
+            'featured_image_source' => $get('featured_image_source'),
             'meta_title' => $get('meta_title'),
             'meta_description' => $get('meta_description'),
             'meta_title_ar' => $get('meta_title_ar'),
@@ -1193,7 +1248,10 @@ class PostResource extends Resource
             'title', 'slug', 'excerpt', 'content',
             'title_ar', 'excerpt_ar', 'content_ar',
             'title_bn', 'excerpt_bn', 'content_bn',
-            'tags', 'category', 'author', 'read_time', 'is_published', 'featured_image_alt',
+            'tags', 'category', 'author', 'read_time', 'is_published',
+            'featured_image_alt', 'featured_image_alt_ar', 'featured_image_alt_bn',
+            'featured_image_caption', 'featured_image_caption_ar', 'featured_image_caption_bn',
+            'featured_image_source',
             'meta_title', 'meta_description',
             'meta_title_ar', 'meta_description_ar',
             'meta_title_bn', 'meta_description_bn',
@@ -1229,6 +1287,12 @@ class PostResource extends Resource
         $set('read_time',        $data['read_time']         ?? 4);
         $set('is_published',     (bool) ($data['is_published'] ?? false));
         $set('featured_image_alt', $data['featured_image_alt'] ?? '');
+        $set('featured_image_alt_ar', $data['featured_image_alt_ar'] ?? '');
+        $set('featured_image_alt_bn', $data['featured_image_alt_bn'] ?? '');
+        $set('featured_image_caption', $data['featured_image_caption'] ?? '');
+        $set('featured_image_caption_ar', $data['featured_image_caption_ar'] ?? '');
+        $set('featured_image_caption_bn', $data['featured_image_caption_bn'] ?? '');
+        $set('featured_image_source', $data['featured_image_source'] ?? null);
         $set('meta_title',       $data['meta_title']        ?? '');
         $set('meta_description', $data['meta_description']  ?? '');
         $set('meta_title_ar',       $data['meta_title_ar']        ?? '');
