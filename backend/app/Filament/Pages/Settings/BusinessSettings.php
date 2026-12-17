@@ -143,7 +143,7 @@ class BusinessSettings extends Page implements HasSchemas
                             TextInput::make('orders.free_delivery_threshold')
                                 ->label('Free Delivery Above (OMR)')
                                 ->numeric()->suffix('OMR')
-                                ->helperText('Set 0 for always free delivery'),
+                                ->helperText('Legacy setting. Keep 0 when free delivery is disabled.'),
                             Textarea::make('orders.whatsapp_message')
                                 ->label('WhatsApp Order Template')
                                 ->rows(2)->columnSpanFull()

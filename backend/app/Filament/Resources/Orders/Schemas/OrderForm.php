@@ -37,7 +37,12 @@ class OrderForm
                     ->default(null)
                     ->columnSpanFull(),
                 Select::make('payment_method')
-                    ->options(['cod' => 'Cod', 'bank' => 'Bank', 'whatsapp' => 'Whatsapp'])
+                    ->options([
+                        'cod' => 'Cash on Delivery',
+                        'bank' => 'Bank Transfer',
+                        'whatsapp' => 'WhatsApp',
+                        'pending_confirmation' => 'Pending Confirmation — No Payment Due',
+                    ])
                     ->default('cod')
                     ->required(),
                 TextInput::make('currency_code')

@@ -237,7 +237,7 @@ export default function BlogPostPage() {
 
       {/* Featured image */}
       {post.featured_image && (
-        <div className="max-w-4xl mx-auto px-6 lg:px-12 mt-12">
+        <figure className="max-w-4xl mx-auto px-6 lg:px-12 mt-12">
           <div className="relative w-full bg-dark-100" style={{ aspectRatio: '16/9' }}>
             <img
               src={post.featured_image}
@@ -248,7 +248,24 @@ export default function BlogPostPage() {
               className="absolute inset-0 w-full h-full object-contain"
             />
           </div>
-        </div>
+          {(post.featured_image_caption || post.featured_image_disclosure) && (
+            <figcaption
+              dir={isAr ? 'rtl' : 'ltr'}
+              className={`mt-4 border-l border-gold/25 pl-4 ${isAr ? 'border-l-0 border-r pr-4 pl-0 text-right' : 'text-left'}`}
+            >
+              {post.featured_image_caption && (
+                <p className="text-sm leading-relaxed text-white/55">
+                  {post.featured_image_caption}
+                </p>
+              )}
+              {post.featured_image_disclosure && (
+                <p className={`${post.featured_image_caption ? 'mt-2' : ''} text-[11px] leading-relaxed tracking-wide text-gold/65`}>
+                  {post.featured_image_disclosure}
+                </p>
+              )}
+            </figcaption>
+          )}
+        </figure>
       )}
 
       {/* Article content */}

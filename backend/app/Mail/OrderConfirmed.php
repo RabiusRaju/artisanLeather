@@ -16,8 +16,11 @@ class OrderConfirmed extends Mailable
 
     public function envelope(): Envelope
     {
+        $isPreorderRequest = $this->order->payment_method === 'pending_confirmation';
+
         return new Envelope(
-            subject: "Order Confirmed – {$this->order->order_number} | Artisan Leather",
+            subject: ($isPreorderRequest ? 'Order Request Received' : 'Order Confirmed')
+                . " – {$this->order->order_number} | Artisan Leather",
         );
     }
 

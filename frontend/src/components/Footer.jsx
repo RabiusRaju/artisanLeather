@@ -27,6 +27,7 @@ const linkGroups = [
 export default function Footer() {
   const { t, i18n } = useTranslation()
   const isAr = i18n.language?.startsWith('ar')
+  const isEn = i18n.language?.startsWith('en')
   const waNumber  = useSetting('business.whatsapp', '96812345678').replace(/[^0-9]/g, '')
   const instagram = useSetting('social.instagram', '')
   const facebook  = useSetting('social.facebook', '')
@@ -154,7 +155,7 @@ export default function Footer() {
                   <button
                     onClick={() => i18n.changeLanguage('en')}
                     className={`border px-3 py-1 text-[10px] tracking-wider transition-all duration-300 ${
-                      !isAr ? 'border-gold/40 text-gold' : 'border-white/15 text-white/40 hover:border-gold/40 hover:text-gold'
+                      isEn ? 'border-gold/40 text-gold' : 'border-white/15 text-white/40 hover:border-gold/40 hover:text-gold'
                     }`}
                   >
                     EN
@@ -166,6 +167,14 @@ export default function Footer() {
                     }`}
                   >
                     عربي
+                  </button>
+                  <button
+                    onClick={() => i18n.changeLanguage('bn')}
+                    className={`border px-3 py-1 text-[10px] tracking-wider transition-all duration-300 ${
+                      i18n.language === 'bn' ? 'border-gold/40 text-gold' : 'border-white/15 text-white/40 hover:border-gold/40 hover:text-gold'
+                    }`}
+                  >
+                    বাংলা
                   </button>
                 </div>
               </li>

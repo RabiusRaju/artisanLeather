@@ -1,6 +1,7 @@
 <?php
 namespace App\Filament\Resources\Blog;
 
+use App\Support\ContentJsonImport;
 use App\Filament\Resources\Blog\Pages;
 use App\Models\Post;
 use Filament\Forms\Components\CheckboxList;
@@ -290,9 +291,9 @@ class PostResource extends Resource
                                     ->color('warning')
                                     ->requiresConfirmation()
                                     ->modalHeading('Import post JSON?')
-                                    ->modalDescription('This will fill post form fields from the uploaded JSON. Please review all tabs before saving.')
+                                    ->modalDescription('This will fill post form fields from the uploaded JSON. In partial mode, omitted fields are preserved. Please review all tabs before saving.')
                                     ->modalSubmitActionLabel('Yes, import JSON')
-                                    ->action(function ($get, $set) {
+                                    ->action(function ($get, $set, ?Post $record) {
                                         $set('_post_json_errors', '');
 
                                         $file = $get('_post_json_file');
@@ -315,7 +316,9 @@ class PostResource extends Resource
                                             }
 
                                             $data = self::normalizePostJsonPayload($payload);
-                                            $errors = self::validatePostJsonPayload($data);
+                                            $mode = $get('_post_json_import_mode') ?? 'partial';
+                                            $existingSlug = $record?->getRawOriginal('slug');
+                                            $errors = self::validatePostJsonPayload($data, $mode, $existingSlug);
 
                                             if (! empty($errors)) {
                                                 $message = implode("\n", $errors);
@@ -328,10 +331,12 @@ class PostResource extends Resource
                                                 return;
                                             }
 
-                                            if (($get('_post_json_import_mode') ?? 'partial') === 'replace') {
-                                                self::fillAiFields($set, $data);
+                                            $data = self::sanitizePostJsonPayload($data);
+
+                                            if ($mode === 'replace') {
+                                                self::fillAiFields($set, $data, $existingSlug);
                                             } else {
-                                                self::fillPostJsonFields($set, $data);
+                                                self::fillPostJsonFields($set, $data, $existingSlug);
                                             }
                                             $set('_post_json_file', null);
 
@@ -364,7 +369,11 @@ class PostResource extends Resource
                                 ->label('Title (English)')
                                 ->required()
                                 ->live(onBlur: true)
-                                ->afterStateUpdated(fn($state, $set) => $set('slug', Str::slug($state)))
+                                ->afterStateUpdated(function ($state, $set, ?Post $record): void {
+                                    if (blank($record?->getRawOriginal('slug'))) {
+                                        $set('slug', Str::slug($state));
+                                    }
+                                })
                                 ->placeholder('e.g. How to Care for Your Leather Wallet')
                                 ->columnSpanFull(),
 
@@ -373,7 +382,10 @@ class PostResource extends Resource
                                 ->required()
                                 ->unique(Post::class, 'slug', ignoreRecord: true)
                                 ->prefix('artisanleatherom.com/blog/')
-                                ->helperText('Auto-generated from title. Edit only if needed.')
+                                ->disabled(fn (?Post $record): bool => filled($record?->getRawOriginal('slug')))
+                                ->helperText(fn (?Post $record): string => filled($record?->getRawOriginal('slug'))
+                                    ? 'Protected because this article already has a public URL.'
+                                    : 'Generated from the title when the article is created.')
                                 ->columnSpanFull(),
 
                             Textarea::make('excerpt')
@@ -464,10 +476,25 @@ class PostResource extends Resource
                                 ->helperText('Recommended: 1200×630px (16:9). Shown in blog listing and social shares. Max 5MB.')
                                 ->columnSpanFull(),
                             TextInput::make('featured_image_alt')
-                                ->label('Cover Image ALT Text')
+                                ->label('Cover Image ALT Text (English)')
                                 ->placeholder('e.g. Turkish leather industry marketing event speaker portrait')
                                 ->helperText('Describe the cover image for Google Images and accessibility.')
                                 ->maxLength(125)
+                                ->columnSpanFull(),
+                            Textarea::make('featured_image_caption')
+                                ->label('Cover Image Caption (English)')
+                                ->helperText('Optional editorial context shown below the featured image.')
+                                ->rows(2)
+                                ->maxLength(500)
+                                ->columnSpanFull(),
+                            Select::make('featured_image_source')
+                                ->label('Image Source Classification')
+                                ->options([
+                                    'photograph' => 'Photograph',
+                                    'ai_generated' => 'AI-generated illustration',
+                                ])
+                                ->placeholder('Not classified')
+                                ->helperText('Optional. This classification controls disclosure only; it does not confirm ownership, permission, or commercial-use rights.')
                                 ->columnSpanFull(),
                         ]),
 
@@ -503,6 +530,21 @@ class PostResource extends Resource
                                 ->label('Video Preview')
                                 ->content(fn($get) => new HtmlString(VideoEmbedder::extractEmbeds($get('content_ar') ?? '')))
                                 ->visible(fn($get) => VideoEmbedder::hasVideoLinks($get('content_ar') ?? ''))
+                                ->columnSpanFull(),
+
+                            TextInput::make('featured_image_alt_ar')
+                                ->label('النص البديل للصورة المميزة')
+                                ->helperText('وصف موجز ودقيق للصورة لقارئات الشاشة ونتائج بحث الصور.')
+                                ->maxLength(125)
+                                ->extraInputAttributes(['dir' => 'rtl'])
+                                ->columnSpanFull(),
+
+                            Textarea::make('featured_image_caption_ar')
+                                ->label('تعليق الصورة المميزة')
+                                ->helperText('اختياري. يظهر أسفل الصورة المميزة.')
+                                ->rows(2)
+                                ->maxLength(500)
+                                ->extraInputAttributes(['dir' => 'rtl'])
                                 ->columnSpanFull(),
                         ]),
 
@@ -585,6 +627,19 @@ class PostResource extends Resource
                                 ->label('Video Preview')
                                 ->content(fn($get) => new HtmlString(VideoEmbedder::extractEmbeds($get('content_bn') ?? '')))
                                 ->visible(fn($get) => VideoEmbedder::hasVideoLinks($get('content_bn') ?? ''))
+                                ->columnSpanFull(),
+
+                            TextInput::make('featured_image_alt_bn')
+                                ->label('ফিচার্ড ছবির ALT টেক্সট')
+                                ->helperText('স্ক্রিন রিডার ও ইমেজ সার্চের জন্য ছবিটি সংক্ষেপে ও নির্ভুলভাবে বর্ণনা করুন।')
+                                ->maxLength(125)
+                                ->columnSpanFull(),
+
+                            Textarea::make('featured_image_caption_bn')
+                                ->label('ফিচার্ড ছবির ক্যাপশন')
+                                ->helperText('ঐচ্ছিক। ফিচার্ড ছবির নিচে দেখানো হবে।')
+                                ->rows(2)
+                                ->maxLength(500)
                                 ->columnSpanFull(),
                         ]),
 
@@ -1093,6 +1148,12 @@ class PostResource extends Resource
             'tags' => ['leather care', 'wallet', 'Oman'],
             'is_published' => false,
             'featured_image_alt' => 'Premium leather wallet care guide | Artisan Leather Oman',
+            'featured_image_alt_ar' => 'دليل العناية بمحفظة جلدية فاخرة من Artisan Leather Oman',
+            'featured_image_alt_bn' => 'Artisan Leather Oman-এর প্রিমিয়াম লেদার ওয়ালেট যত্ন নির্দেশিকা',
+            'featured_image_caption' => null,
+            'featured_image_caption_ar' => null,
+            'featured_image_caption_bn' => null,
+            'featured_image_source' => null,
             'meta_title' => 'How to Care for Leather Wallets | Artisan Leather Oman',
             'meta_description' => 'Learn how to clean, condition, store, and protect your leather wallet with expert tips from Artisan Leather Oman.',
             'meta_title_ar' => 'كيفية العناية بالمحافظ الجلدية | Artisan Leather',
@@ -1127,6 +1188,12 @@ class PostResource extends Resource
             'tags' => array_values($get('tags') ?? []),
             'is_published' => (bool) $get('is_published'),
             'featured_image_alt' => $get('featured_image_alt'),
+            'featured_image_alt_ar' => $get('featured_image_alt_ar'),
+            'featured_image_alt_bn' => $get('featured_image_alt_bn'),
+            'featured_image_caption' => $get('featured_image_caption'),
+            'featured_image_caption_ar' => $get('featured_image_caption_ar'),
+            'featured_image_caption_bn' => $get('featured_image_caption_bn'),
+            'featured_image_source' => $get('featured_image_source'),
             'meta_title' => $get('meta_title'),
             'meta_description' => $get('meta_description'),
             'meta_title_ar' => $get('meta_title_ar'),
@@ -1162,64 +1229,29 @@ class PostResource extends Resource
 
     private static function normalizePostJsonPayload(array $payload): array
     {
-        $data = is_array($payload['post'] ?? null) ? $payload['post'] : $payload;
-
-        if (is_array($data['seo'] ?? null)) {
-            $data['meta_title'] ??= $data['seo']['meta_title'] ?? $data['seo']['title'] ?? null;
-            $data['meta_description'] ??= $data['seo']['meta_description'] ?? $data['seo']['description'] ?? null;
-            $data['meta_title_ar'] ??= $data['seo']['meta_title_ar'] ?? $data['seo']['title_ar'] ?? null;
-            $data['meta_description_ar'] ??= $data['seo']['meta_description_ar'] ?? $data['seo']['description_ar'] ?? null;
-            $data['meta_title_bn'] ??= $data['seo']['meta_title_bn'] ?? $data['seo']['title_bn'] ?? null;
-            $data['meta_description_bn'] ??= $data['seo']['meta_description_bn'] ?? $data['seo']['description_bn'] ?? null;
-        }
-
-        return $data;
+        return ContentJsonImport::normalizePost($payload);
     }
 
-    private static function validatePostJsonPayload(array $data): array
+    private static function validatePostJsonPayload(array $data, string $mode = 'replace', ?string $existingSlug = null): array
     {
-        $errors = [];
-
-        foreach (['title', 'excerpt', 'content'] as $field) {
-            if (blank($data[$field] ?? null)) {
-                $errors[] = "{$field} is required.";
-            }
-        }
-
-        if (isset($data['category']) && ! in_array($data['category'], ['care-guide', 'style-tips', 'leather-knowledge', 'news', 'general'], true)) {
-            $errors[] = 'category must be one of: care-guide, style-tips, leather-knowledge, news, general.';
-        }
-
-        if (isset($data['read_time']) && (! is_numeric($data['read_time']) || (int) $data['read_time'] < 1)) {
-            $errors[] = 'read_time must be a positive number.';
-        }
-
-        if (isset($data['tags']) && ! is_array($data['tags'])) {
-            $errors[] = 'tags must be an array.';
-        }
-
-        foreach (['meta_title', 'meta_title_ar', 'meta_title_bn'] as $field) {
-            if (isset($data[$field]) && mb_strlen((string) $data[$field]) > 70) {
-                $errors[] = "{$field} should be 70 characters or less.";
-            }
-        }
-
-        foreach (['meta_description', 'meta_description_ar', 'meta_description_bn'] as $field) {
-            if (isset($data[$field]) && mb_strlen((string) $data[$field]) > 170) {
-                $errors[] = "{$field} should be 170 characters or less.";
-            }
-        }
-
-        return $errors;
+        return ContentJsonImport::validatePost($data, $mode, $existingSlug);
     }
 
-    private static function fillPostJsonFields($set, array $data): void
+    private static function sanitizePostJsonPayload(array $data): array
+    {
+        return ContentJsonImport::sanitizePost($data);
+    }
+
+    private static function fillPostJsonFields($set, array $data, ?string $existingSlug = null): void
     {
         foreach ([
             'title', 'slug', 'excerpt', 'content',
             'title_ar', 'excerpt_ar', 'content_ar',
             'title_bn', 'excerpt_bn', 'content_bn',
-            'tags', 'category', 'author', 'read_time', 'is_published', 'featured_image_alt',
+            'tags', 'category', 'author', 'read_time', 'is_published',
+            'featured_image_alt', 'featured_image_alt_ar', 'featured_image_alt_bn',
+            'featured_image_caption', 'featured_image_caption_ar', 'featured_image_caption_bn',
+            'featured_image_source',
             'meta_title', 'meta_description',
             'meta_title_ar', 'meta_description_ar',
             'meta_title_bn', 'meta_description_bn',
@@ -1230,15 +1262,17 @@ class PostResource extends Resource
             }
         }
 
-        if (! array_key_exists('slug', $data) && array_key_exists('title', $data)) {
+        if (filled($existingSlug)) {
+            $set('slug', $existingSlug);
+        } elseif (! array_key_exists('slug', $data) && array_key_exists('title', $data)) {
             $set('slug', Str::slug($data['title'] ?? ''));
         }
     }
 
-    private static function fillAiFields($set, array $data): void
+    private static function fillAiFields($set, array $data, ?string $existingSlug = null): void
     {
         $set('title',            $data['title']            ?? '');
-        $set('slug',             $data['slug']             ?? Str::slug($data['title'] ?? ''));
+        $set('slug',             $existingSlug             ?? $data['slug'] ?? Str::slug($data['title'] ?? ''));
         $set('excerpt',          $data['excerpt']           ?? '');
         $set('content',          $data['content']           ?? '');
         $set('title_ar',         $data['title_ar']          ?? '');
@@ -1253,6 +1287,12 @@ class PostResource extends Resource
         $set('read_time',        $data['read_time']         ?? 4);
         $set('is_published',     (bool) ($data['is_published'] ?? false));
         $set('featured_image_alt', $data['featured_image_alt'] ?? '');
+        $set('featured_image_alt_ar', $data['featured_image_alt_ar'] ?? '');
+        $set('featured_image_alt_bn', $data['featured_image_alt_bn'] ?? '');
+        $set('featured_image_caption', $data['featured_image_caption'] ?? '');
+        $set('featured_image_caption_ar', $data['featured_image_caption_ar'] ?? '');
+        $set('featured_image_caption_bn', $data['featured_image_caption_bn'] ?? '');
+        $set('featured_image_source', $data['featured_image_source'] ?? null);
         $set('meta_title',       $data['meta_title']        ?? '');
         $set('meta_description', $data['meta_description']  ?? '');
         $set('meta_title_ar',       $data['meta_title_ar']        ?? '');

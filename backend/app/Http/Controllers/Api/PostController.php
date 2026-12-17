@@ -20,7 +20,7 @@ class PostController extends Controller
 
         $posts = $query->get()->map(fn($p) => $this->format($p, $locale));
 
-        return response()->json(['data' => $posts]);
+        return response()->json(['data' => $posts])->header('Vary', 'Accept-Language');
     }
 
     public function show(Request $request, string $slug)
@@ -29,7 +29,8 @@ class PostController extends Controller
 
         $post = Post::published()->where('slug', $slug)->firstOrFail();
 
-        return response()->json(['data' => $this->format($post, $locale, full: true)]);
+        return response()->json(['data' => $this->format($post, $locale, full: true)])
+            ->header('Vary', 'Accept-Language');
     }
 
     private function format(Post $post, string $locale, bool $full = false): array
@@ -56,6 +57,25 @@ class PostController extends Controller
             $isBn && filled($post->meta_description_bn) => $post->meta_description_bn,
             default => $post->meta_description,
         };
+        $featuredImageAlt = match (true) {
+            $isAr && filled($post->featured_image_alt_ar) => $post->featured_image_alt_ar,
+            $isBn && filled($post->featured_image_alt_bn) => $post->featured_image_alt_bn,
+            filled($post->featured_image_alt) => $post->featured_image_alt,
+            default => $title . ' | Artisan Leather Journal',
+        };
+        $featuredImageCaption = match (true) {
+            $isAr && filled($post->featured_image_caption_ar) => $post->featured_image_caption_ar,
+            $isBn && filled($post->featured_image_caption_bn) => $post->featured_image_caption_bn,
+            ! $isAr && ! $isBn && filled($post->featured_image_caption) => $post->featured_image_caption,
+            default => null,
+        };
+        $featuredImageDisclosure = $post->featured_image_source === 'ai_generated'
+            ? match ($locale) {
+                'ar' => 'صورة توضيحية مولّدة بالذكاء الاصطناعي، وليست صورة فعلية لأحد منتجات Artisan Leather.',
+                'bn' => 'এআই দিয়ে তৈরি উদাহরণমূলক ছবি; এটি Artisan Leather-এর প্রকৃত পণ্যের ছবি নয়।',
+                default => 'AI-generated illustration. Not an actual Artisan Leather product photograph.',
+            }
+            : null;
 
         $base  = [
             'id'              => $post->id,
@@ -73,7 +93,10 @@ class PostController extends Controller
                     ? $post->featured_image
                     : asset('storage/' . $post->featured_image))
                 : null,
-            'featured_image_alt' => $post->featured_image_alt ?: ($title . ' | Artisan Leather Journal'),
+            'featured_image_alt' => $featuredImageAlt,
+            'featured_image_caption' => $featuredImageCaption,
+            'featured_image_source' => $post->featured_image_source,
+            'featured_image_disclosure' => $featuredImageDisclosure,
             'category'        => $post->category,
             'tags'            => $post->tags ?? [],
             'author'          => $post->author,

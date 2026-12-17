@@ -6,6 +6,7 @@ use App\Filament\Resources\Products\Pages;
 use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Product;
+use App\Support\ContentJsonImport;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\ColorPicker;
 use Filament\Forms\Components\FileUpload;
@@ -234,9 +235,9 @@ class ProductResource extends Resource
                                             ->color('warning')
                                             ->requiresConfirmation()
                                             ->modalHeading('Import product JSON?')
-                                            ->modalDescription('This will fill product form fields from the uploaded JSON. Please review all tabs before saving.')
+                                            ->modalDescription('This will fill product form fields from the uploaded JSON. In partial mode, omitted fields are preserved and an explicitly empty repeater array clears that repeater. Please review all tabs before saving.')
                                             ->modalSubmitActionLabel('Yes, import JSON')
-                                            ->action(function ($get, $set) {
+                                            ->action(function ($get, $set, ?Product $record) {
                                                 $set('_product_json_errors', '');
 
                                                 $file = $get('_product_json_file');
@@ -259,7 +260,9 @@ class ProductResource extends Resource
                                                     }
 
                                                     $data = self::normalizeProductJsonPayload($payload);
-                                                    $errors = self::validateProductJsonPayload($data);
+                                                    $mode = $get('_product_json_import_mode') ?? 'partial';
+                                                    $existingSlug = $record?->getRawOriginal('slug');
+                                                    $errors = self::validateProductJsonPayload($data, $mode, $existingSlug);
 
                                                     if (! empty($errors)) {
                                                         $message = implode("\n", $errors);
@@ -272,10 +275,10 @@ class ProductResource extends Resource
                                                         return;
                                                     }
 
-                                                    if (($get('_product_json_import_mode') ?? 'partial') === 'replace') {
-                                                        self::fillAiFields($set, $get, $data, []);
+                                                    if ($mode === 'replace') {
+                                                        self::fillAiFields($set, $get, $data, [], $existingSlug);
                                                     } else {
-                                                        self::fillProductJsonFields($set, $get, $data);
+                                                        self::fillProductJsonFields($set, $get, $data, $existingSlug);
                                                     }
                                                     $set('_product_json_file', null);
 
@@ -417,14 +420,21 @@ class ProductResource extends Resource
                                     ->required()
                                     ->placeholder('e.g. The Heritage Bifold')
                                     ->live(onBlur: true)
-                                    ->afterStateUpdated(fn($state, $set) => $set('slug', Str::slug($state)))
+                                    ->afterStateUpdated(function ($state, $set, ?Product $record): void {
+                                        if (blank($record?->getRawOriginal('slug'))) {
+                                            $set('slug', Str::slug($state));
+                                        }
+                                    })
                                     ->columnSpan(2),
 
                                 TextInput::make('slug')
                                     ->label('URL Slug')
                                     ->required()
                                     ->unique(ignoreRecord: true)
-                                    ->helperText('Auto-generated from name. Used in the URL.')
+                                    ->disabled(fn (?Product $record): bool => filled($record?->getRawOriginal('slug')))
+                                    ->helperText(fn (?Product $record): string => filled($record?->getRawOriginal('slug'))
+                                        ? 'Protected because this product already has a public URL.'
+                                        : 'Generated from the name when the product is created.')
                                     ->columnSpan(1),
 
                                 TextInput::make('tagline')
@@ -485,7 +495,7 @@ class ProductResource extends Resource
 
                                     Textarea::make('meta_description')
                                         ->label('SEO Description (English)')
-                                        ->placeholder('e.g. Handcrafted Heritage Bifold Wallet in full-grain leather. 8 card slots, 2 bill compartments. Free delivery across Oman. Shop now at Artisan Leather Muscat.')
+                                        ->placeholder('e.g. Handcrafted Heritage Bifold Wallet in full-grain leather. 8 card slots, 2 bill compartments. Delivery available across Oman. Shop at Artisan Leather Muscat.')
                                         ->maxLength(170)
                                         ->rows(3)
                                         ->helperText('Max 160 characters. Describe the product with keywords. Leave blank to use the tagline.')
@@ -1499,8 +1509,8 @@ class ProductResource extends Resource
             'material_ar' => 'جلد كامل الحبوب',
             'leather_type' => 'Vegetable-tanned full-grain leather',
             'leather_type_ar' => 'جلد كامل الحبوب مدبوغ نباتياً',
-            'origin' => 'Muscat, Oman',
-            'origin_ar' => 'مسقط، عُمان',
+            'origin' => '',
+            'origin_ar' => '',
             'price' => '0.000',
             'cta_type' => 'add_to_cart',
             'cta_label' => 'Add to Cart',
@@ -1512,8 +1522,8 @@ class ProductResource extends Resource
             'dimensions_ar' => '١١ × ٩ × ٢ سم',
             'care' => "Wipe gently with a soft dry cloth.\nKeep away from prolonged moisture.",
             'care_ar' => "امسح بلطف بقطعة قماش ناعمة وجافة.\nتجنب التعرض الطويل للرطوبة.",
-            'shipping' => 'Delivery available across Oman and selected GCC destinations.',
-            'shipping_ar' => 'التوصيل متاح داخل عُمان وبعض وجهات الخليج.',
+            'shipping' => '',
+            'shipping_ar' => '',
             'meta_title' => 'Elegant Semi Long Wallet | Artisan Leather Oman',
             'meta_description' => 'Shop an elegant genuine leather semi long wallet from Artisan Leather Oman, crafted for refined everyday carry.',
             'meta_title_ar' => 'محفظة جلدية أنيقة شبه طويلة | Artisan Leather',
@@ -1620,83 +1630,15 @@ class ProductResource extends Resource
 
     private static function normalizeProductJsonPayload(array $payload): array
     {
-        $data = is_array($payload['product'] ?? null) ? $payload['product'] : $payload;
-
-        if (is_array($data['seo'] ?? null)) {
-            $data['meta_title'] ??= $data['seo']['meta_title'] ?? $data['seo']['title'] ?? null;
-            $data['meta_description'] ??= $data['seo']['meta_description'] ?? $data['seo']['description'] ?? null;
-            $data['meta_title_ar'] ??= $data['seo']['meta_title_ar'] ?? $data['seo']['title_ar'] ?? null;
-            $data['meta_description_ar'] ??= $data['seo']['meta_description_ar'] ?? $data['seo']['description_ar'] ?? null;
-        }
-
-        if (! isset($data['details']) && isset($data['bullet_points'])) {
-            $data['details'] = $data['bullet_points'];
-        }
-
-        return $data;
+        return ContentJsonImport::normalizeProduct($payload);
     }
 
-    private static function validateProductJsonPayload(array $data): array
+    private static function validateProductJsonPayload(array $data, string $mode = 'replace', ?string $existingSlug = null): array
     {
-        $errors = [];
-
-        foreach (['name', 'description'] as $field) {
-            if (blank($data[$field] ?? null)) {
-                $errors[] = "{$field} is required.";
-            }
-        }
-
-        if (isset($data['price']) && ! is_numeric($data['price'])) {
-            $errors[] = 'price must be a number, e.g. 24.000.';
-        }
-
-        if (isset($data['cta_type']) && ! in_array($data['cta_type'], ['add_to_cart', 'pre_order', 'enquire_only', 'sold_out'], true)) {
-            $errors[] = 'cta_type must be one of: add_to_cart, pre_order, enquire_only, sold_out.';
-        }
-
-        foreach (['tags', 'tags_ar', 'details', 'colors', 'specifications', 'faqs'] as $field) {
-            if (isset($data[$field]) && ! is_array($data[$field])) {
-                $errors[] = "{$field} must be an array.";
-            }
-        }
-
-        foreach (($data['colors'] ?? []) as $index => $color) {
-            if (! is_array($color)) {
-                $errors[] = "colors[$index] must be an object.";
-                continue;
-            }
-
-            if (blank($color['name'] ?? null)) {
-                $errors[] = "colors[$index].name is required.";
-            }
-
-            if (blank($color['hex'] ?? null) || ! preg_match('/^#[0-9A-Fa-f]{6}$/', (string) $color['hex'])) {
-                $errors[] = "colors[$index].hex must be a valid HEX color, e.g. #8B4513.";
-            }
-        }
-
-        foreach (($data['details'] ?? []) as $index => $detail) {
-            if (! is_array($detail) || blank($detail['detail'] ?? null)) {
-                $errors[] = "details[$index].detail is required.";
-            }
-        }
-
-        foreach (($data['specifications'] ?? []) as $index => $specification) {
-            if (! is_array($specification) || blank($specification['label'] ?? null) || blank($specification['value'] ?? null)) {
-                $errors[] = "specifications[$index] requires label and value.";
-            }
-        }
-
-        foreach (($data['faqs'] ?? []) as $index => $faq) {
-            if (! is_array($faq) || blank($faq['question'] ?? null) || blank($faq['answer'] ?? null)) {
-                $errors[] = "faqs[$index] requires question and answer.";
-            }
-        }
-
-        return $errors;
+        return ContentJsonImport::validateProduct($data, $mode, $existingSlug);
     }
 
-    private static function fillProductJsonFields($set, $get, array $data): void
+    private static function fillProductJsonFields($set, $get, array $data, ?string $existingSlug = null): void
     {
         foreach ([
             'name', 'name_ar', 'slug', 'sku', 'tagline', 'tagline_ar', 'tags', 'tags_ar',
@@ -1712,7 +1654,9 @@ class ProductResource extends Resource
             }
         }
 
-        if (! array_key_exists('slug', $data) && array_key_exists('name', $data)) {
+        if (filled($existingSlug)) {
+            $set('slug', $existingSlug);
+        } elseif (! array_key_exists('slug', $data) && array_key_exists('name', $data)) {
             $set('slug', Str::slug($data['name'] ?? ''));
         }
 
@@ -1759,11 +1703,11 @@ class ProductResource extends Resource
         }
     }
 
-    private static function fillAiFields($set, $get, array $data, array $rawAiAttachments = []): void
+    private static function fillAiFields($set, $get, array $data, array $rawAiAttachments = [], ?string $existingSlug = null): void
     {
         $set('name',             $data['name']             ?? '');
         $set('name_ar',          $data['name_ar']          ?? '');
-        $set('slug',             $data['slug']             ?? Str::slug($data['name'] ?? ''));
+        $set('slug',             $existingSlug             ?? $data['slug'] ?? Str::slug($data['name'] ?? ''));
         $set('sku',              $data['sku']              ?? ($get('sku') ?: self::nextProductSku()));
         $set('tagline',          $data['tagline']          ?? '');
         $set('tagline_ar',       $data['tagline_ar']       ?? '');
@@ -1802,7 +1746,7 @@ class ProductResource extends Resource
         $set('_seo_notes',       $data['seo_notes']        ?? '');
 
         // Bullet points (details repeater)
-        if (!empty($data['details']) && is_array($data['details'])) {
+        if (array_key_exists('details', $data) && is_array($data['details'])) {
             $set('details', array_values(array_map(fn ($d, $i) => [
                 'detail'     => $d['detail']    ?? '',
                 'detail_ar'  => $d['detail_ar'] ?? '',
@@ -1811,7 +1755,7 @@ class ProductResource extends Resource
         }
 
         // Colors repeater
-        if (!empty($data['colors']) && is_array($data['colors'])) {
+        if (array_key_exists('colors', $data) && is_array($data['colors'])) {
             $set('colors', array_values(array_map(fn ($c, $i) => [
                 'name'       => $c['name']    ?? '',
                 'name_ar'    => $c['name_ar'] ?? '',
@@ -1820,7 +1764,7 @@ class ProductResource extends Resource
             ], $data['colors'], array_keys($data['colors']))));
         }
 
-        if (!empty($data['specifications']) && is_array($data['specifications'])) {
+        if (array_key_exists('specifications', $data) && is_array($data['specifications'])) {
             $set('specifications', array_values(array_map(fn ($s, $i) => [
                 'label'      => $s['label']    ?? '',
                 'value'      => $s['value']    ?? '',
@@ -1830,7 +1774,7 @@ class ProductResource extends Resource
             ], $data['specifications'], array_keys($data['specifications']))));
         }
 
-        if (!empty($data['faqs']) && is_array($data['faqs'])) {
+        if (array_key_exists('faqs', $data) && is_array($data['faqs'])) {
             $set('faqs', array_values(array_map(fn ($f, $i) => [
                 'question'   => $f['question']    ?? '',
                 'answer'     => $f['answer']      ?? '',

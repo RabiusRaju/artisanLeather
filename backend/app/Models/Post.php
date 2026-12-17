@@ -1,18 +1,21 @@
 <?php
 namespace App\Models;
 
+use App\Models\Concerns\HasProtectedSlug;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Str;
 use Spatie\Activitylog\Support\LogOptions;
 use Spatie\Activitylog\Models\Concerns\LogsActivity;
 
 class Post extends Model
 {
-    use LogsActivity;
+    use HasProtectedSlug, LogsActivity;
 
     protected $fillable = [
         'title', 'title_ar', 'title_bn', 'slug', 'excerpt', 'excerpt_ar', 'excerpt_bn',
-        'content', 'content_ar', 'content_bn', 'featured_image', 'featured_image_alt', 'category', 'tags',
+        'content', 'content_ar', 'content_bn', 'featured_image',
+        'featured_image_alt', 'featured_image_alt_ar', 'featured_image_alt_bn',
+        'featured_image_caption', 'featured_image_caption_ar', 'featured_image_caption_bn',
+        'featured_image_source', 'category', 'tags',
         'author', 'meta_title', 'meta_description',
         'meta_title_ar', 'meta_description_ar', 'meta_title_bn', 'meta_description_bn',
         'is_published', 'published_at', 'read_time', 'shared_platforms',
@@ -24,6 +27,11 @@ class Post extends Model
         'published_at'     => 'datetime',
         'shared_platforms' => 'array',
     ];
+
+    protected static function slugSourceAttribute(): string
+    {
+        return 'title';
+    }
 
     // Scope: only published posts for the public API
     public function scopePublished($query)
@@ -39,9 +47,6 @@ class Post extends Model
             if ($post->isDirty('content')) {
                 $words = str_word_count(strip_tags($post->content));
                 $post->read_time = max(1, (int) ceil($words / 200));
-            }
-            if (empty($post->slug) && $post->title) {
-                $post->slug = Str::slug($post->title);
             }
         });
     }

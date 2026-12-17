@@ -1,7 +1,13 @@
 <x-mail::message>
-# Thank You, {{ $order->first_name }}!
+@php($isPreorderRequest = $order->payment_method === 'pending_confirmation' || $order->items->contains('is_preorder', true))
 
+# {{ $isPreorderRequest ? 'Request Received' : 'Thank You' }}, {{ $order->first_name }}!
+
+@if($isPreorderRequest)
+Your made-to-order request **{{ $order->order_number }}** has been received. No payment is due yet. We will contact you to confirm availability, product details, delivery charges, total price, and timing before payment or production begins.
+@else
 Your order **{{ $order->order_number }}** has been received and is being prepared.
+@endif
 
 ---
 
@@ -13,9 +19,11 @@ Your order **{{ $order->order_number }}** has been received and is being prepare
 | {{ $item->product_name }} ({{ $item->color_name }}) | {{ $item->quantity }} | {{ number_format($item->total_price_omr, 3) }} |
 @endforeach
 
-**Total: OMR {{ number_format($order->total_omr, 3) }}**
+**Product Subtotal: OMR {{ number_format($order->total_omr, 3) }}**
 
-**Payment:** {{ ucfirst(str_replace('_', ' ', $order->payment_method)) }}
+**Delivery Charge:** Confirmed separately
+
+**Payment:** {{ $isPreorderRequest ? 'After confirmation — no payment due now' : ucfirst(str_replace('_', ' ', $order->payment_method)) }}
 
 ---
 
@@ -27,7 +35,7 @@ Your order **{{ $order->order_number }}** has been received and is being prepare
 
 ---
 
-**Estimated Delivery:** 3–5 business days
+**Estimated Timing:** {{ $isPreorderRequest ? 'Confirmed with you before payment and production' : 'Normally 2–3 business days within Oman' }}
 
 @if($order->payment_method === 'bank')
 > **Bank Transfer Reminder:** Please transfer OMR {{ number_format($order->total_omr, 3) }} to complete your order.

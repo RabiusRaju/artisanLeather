@@ -6,12 +6,13 @@ import { motion } from 'framer-motion'
 import { HiCheckCircle } from 'react-icons/hi'
 import { FaWhatsapp, FaInstagram } from 'react-icons/fa'
 import { useCurrency } from '../context/CurrencyContext'
-import { trackPurchase } from '../lib/tracking'
+import { trackLead, trackPurchase } from '../lib/tracking'
 
 const paymentLabels = {
   cod:       'Cash on Delivery',
   bank:      'Bank Transfer',
   whatsapp:  'WhatsApp Order',
+  pending_confirmation: 'Pending Confirmation — No Payment Due',
 }
 
 export default function OrderConfirmation() {
@@ -25,13 +26,18 @@ export default function OrderConfirmation() {
     const guardKey = `al_tracked_purchase_${state.orderNum}`
     if (sessionStorage.getItem(guardKey)) return
     sessionStorage.setItem(guardKey, '1')
-    trackPurchase({ orderId: state.orderNum, value: state.total, items: state.items || [] })
+    if (state.payment === 'pending_confirmation') {
+      trackLead('preorder_request')
+    } else {
+      trackPurchase({ orderId: state.orderNum, value: state.total, items: state.items || [] })
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   if (!state?.orderNum) return <Navigate to="/" replace />
 
   const { orderNum, form, items, total, payment } = state
+  const isPreorderRequest = payment === 'pending_confirmation'
 
   const waMessage = encodeURIComponent(
     `Hello, I just placed order ${orderNum} on artisanleatherom.com. Please confirm my order.`
@@ -40,7 +46,12 @@ export default function OrderConfirmation() {
   return (
     <div className="min-h-screen bg-dark flex flex-col items-center justify-start pt-32 pb-24 px-6">
 
-      <SEO title="Order Confirmed — Thank You!" description="Your Artisan Leather order has been confirmed." url="/order-confirmation" noIndex />
+      <SEO
+        title={isPreorderRequest ? 'Order Request Received' : 'Order Confirmed — Thank You!'}
+        description={isPreorderRequest ? 'Your Artisan Leather made-to-order request has been received.' : 'Your Artisan Leather order has been confirmed.'}
+        url="/order-confirmation"
+        noIndex
+      />
 
       {/* Success icon + heading */}
       <motion.div
@@ -72,7 +83,7 @@ export default function OrderConfirmation() {
           transition={{ delay: 0.4 }}
           className="text-gold/60 tracking-[0.5em] uppercase text-[10px] mb-4"
         >
-          Order Confirmed
+          {isPreorderRequest ? 'Order Request Received' : 'Order Confirmed'}
         </motion.p>
         <motion.h1
           initial={{ opacity: 0, y: 16 }}
@@ -95,7 +106,9 @@ export default function OrderConfirmation() {
           transition={{ delay: 0.75 }}
           className="text-white/45 font-light leading-relaxed"
         >
-          Your order has been received and is being prepared.
+          {isPreorderRequest
+            ? 'No payment is due now. Our team will confirm availability, final details, delivery charge, total price, and timing before payment or production begins.'
+            : 'Your order has been received and is being prepared.'}
           {payment === 'bank' && ' Please complete the bank transfer to confirm shipment.'}
           {payment === 'cod'  && ' Our team will contact you to arrange delivery.'}
         </motion.p>
@@ -114,7 +127,7 @@ export default function OrderConfirmation() {
             { label: 'Order Number',  value: orderNum },
             { label: 'Payment',       value: paymentLabels[payment] || payment },
             { label: 'Delivery',      value: `${form.city}, ${form.governorate}` },
-            { label: 'Est. Delivery', value: '3–5 business days' },
+            { label: 'Est. Timing', value: isPreorderRequest ? 'Confirmed with you' : 'Normally 2–3 business days' },
           ].map((item) => (
             <div key={item.label}>
               <p className="text-[9px] tracking-[0.35em] uppercase text-white/25 mb-1.5">{item.label}</p>
@@ -145,8 +158,8 @@ export default function OrderConfirmation() {
         {/* Total */}
         <div className="border-t border-gold/15 pt-5 flex justify-between items-baseline">
           <div>
-            <p className="text-white/30 text-xs mb-0.5">Shipping: <span className="text-gold/60">Free</span></p>
-            <p className="text-white/50 text-sm">Order Total</p>
+            <p className="text-white/30 text-xs mb-0.5">Shipping: <span className="text-gold/60">Confirmed separately</span></p>
+            <p className="text-white/50 text-sm">Product Subtotal</p>
           </div>
           <span className="font-serif text-2xl text-gold">{format(total)}</span>
         </div>
@@ -161,11 +174,15 @@ export default function OrderConfirmation() {
       >
         <p className="text-[9px] tracking-[0.4em] uppercase text-white/25 mb-5 text-center">What Happens Next</p>
         <div className="grid md:grid-cols-3 gap-4">
-          {[
-            { step: '01', title: 'Order Confirmed',  desc: 'You will receive a WhatsApp confirmation shortly.' },
-            { step: '02', title: 'Crafted & Packed', desc: 'Your piece is wrapped in our signature black gift box.' },
-            { step: '03', title: 'Delivered',        desc: 'Delivered to your door within 3–5 business days.' },
-          ].map((s) => (
+          {(isPreorderRequest ? [
+            { step: '01', title: 'Request Review', desc: 'We confirm availability, specifications, delivery charge, total price, and timing.' },
+            { step: '02', title: 'Approval & Payment', desc: 'Production starts only after you approve the details and complete payment.' },
+            { step: '03', title: 'Production & Delivery', desc: 'We keep you informed using the timeline agreed with you.' },
+          ] : [
+            { step: '01', title: 'Order Confirmed', desc: 'You will receive a WhatsApp confirmation shortly.' },
+            { step: '02', title: 'Packed', desc: 'Your ready-to-ship item is carefully checked and packed.' },
+            { step: '03', title: 'Delivered', desc: 'Normally delivered within Oman in 2–3 business days.' },
+          ]).map((s) => (
             <div key={s.step} className="border border-white/6 p-5 text-center group hover:border-gold/20 transition-colors duration-400">
               <p className="font-serif text-2xl text-gradient-gold mb-3">{s.step}</p>
               <p className="text-white/60 text-sm font-medium mb-1.5">{s.title}</p>

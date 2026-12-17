@@ -30,6 +30,35 @@
 Both trigger on push to `main` (only when their folder changes) and can be run manually from the
 GitHub **Actions** tab (`workflow_dispatch`).
 
+## Staging deployment
+
+The staging workflows deploy pushes to `dev` without changing production:
+
+- `.github/workflows/deploy-staging-frontend.yml` builds the storefront with
+  `https://api-staging.artisanleatherom.com/api/v1` and deploys it to
+  `/var/www/artisanleather-staging/frontend`.
+- `.github/workflows/deploy-staging-backend.yml` deploys Laravel to
+  `/var/www/artisanleather-staging/backend` and refuses to migrate unless the server `.env`
+  contains `APP_ENV=staging`, `DB_DATABASE=artisan_leather_staging`, and the staging API URL.
+
+The staging backend `.env` must include:
+
+```env
+APP_ENV=staging
+APP_DEBUG=false
+APP_URL=https://api-staging.artisanleatherom.com
+DB_DATABASE=artisan_leather_staging
+MAIL_MAILER=log
+QUEUE_CONNECTION=sync
+SESSION_DOMAIN=null
+SESSION_COOKIE=artisan_leather_staging_session
+CORS_ALLOWED_ORIGINS=https://staging.artisanleatherom.com
+```
+
+Protect both staging hosts with Caddy basic authentication and an
+`X-Robots-Tag: noindex, nofollow, noarchive` response header. Do not use the production database,
+mail transport, analytics, or payment credentials in staging.
+
 ## GitHub repository secrets to add
 
 Go to **GitHub repo → Settings → Secrets and variables → Actions → New repository secret**:

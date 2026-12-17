@@ -184,13 +184,13 @@ export default function CollectionsPage() {
   const seoTitle = activeBrand
     ? `${activeBrand.name} — Handcrafted Leather`
     : category
-      ? `${categoryLabel} — Handcrafted Leather Goods`
+      ? (activeCategory?.meta_title || `${categoryLabel} — Handcrafted Leather Goods`)
       : 'All Collections — Handcrafted Leather'
   const seoDesc = activeBrand
-    ? `Shop ${activeBrand.name} — handcrafted leather goods made by artisans in Muscat, Oman. Free delivery across Oman and GCC.`
+    ? `Shop ${activeBrand.name} — handcrafted leather goods available from Artisan Leather in Muscat, Oman. Delivery across Oman and the GCC.`
     : category
-      ? `Browse our handcrafted leather ${category} collection. Premium quality, made by artisans in Muscat, Oman. Free delivery across Oman and GCC.`
-      : 'Explore the full Artisan Leather collection — wallets, bags, belts and accessories. All handcrafted in Muscat, Oman. Free delivery across Oman and GCC.'
+      ? (activeCategory?.meta_description || activeCategory?.description || `Browse our handcrafted leather ${category} collection. Premium quality from Artisan Leather in Muscat, Oman, with delivery across Oman and the GCC.`)
+      : 'Explore the full Artisan Leather collection — wallets, bags, belts and accessories, with delivery across Oman and the GCC.'
   const seoUrl = (category ? `/collections/${category}` : '/collections') + (brandFilter ? `?brand=${brandFilter}` : '')
 
   return (
@@ -198,6 +198,7 @@ export default function CollectionsPage() {
       <SEO
         title={seoTitle}
         description={seoDesc}
+        image={activeCategory?.image}
         url={seoUrl}
       />
       {/* Page Hero */}
@@ -219,6 +220,12 @@ export default function CollectionsPage() {
           <motion.div initial={{ scaleX: 0 }} animate={{ scaleX: 1 }}
             transition={{ delay: 0.3, duration: 0.6 }}
             className="w-16 h-px bg-gold mx-auto mt-6 mb-8 origin-center" />
+          {activeCategory?.description && (
+            <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.35 }}
+              className="max-w-3xl mx-auto mb-6 text-white/55 text-sm md:text-base leading-relaxed">
+              {activeCategory.description}
+            </motion.p>
+          )}
           <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.4 }}
             className="text-white/35 text-sm tracking-wide">
             {loading ? '—' : `${products.length} ${products.length === 1 ? t('collections.piece') : t('collections.pieces')}`}

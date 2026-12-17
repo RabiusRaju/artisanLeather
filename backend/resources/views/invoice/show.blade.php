@@ -322,7 +322,7 @@
                     <span class="label">Date</span> {{ $order->created_at->format('d M Y') }}<br>
                     <span class="label">Payment</span>
                     @php
-                        $paymentLabels = ['cod' => 'Cash on Delivery', 'bank' => 'Bank Transfer', 'whatsapp' => 'WhatsApp Order'];
+                        $paymentLabels = ['cod' => 'Cash on Delivery', 'bank' => 'Bank Transfer', 'whatsapp' => 'WhatsApp Order', 'pending_confirmation' => 'Pending Confirmation — No Payment Due'];
                     @endphp
                     {{ $paymentLabels[$order->payment_method] ?? $order->payment_method }}<br>
                     <span class="label">Currency</span> {{ $order->currency_code }}<br>
@@ -380,10 +380,10 @@
                 </tr>
                 <tr>
                     <td style="color:#6b5c3a;">Shipping</td>
-                    <td class="free-shipping">FREE</td>
+                    <td>Confirmed separately</td>
                 </tr>
                 <tr class="total-row">
-                    <td>Total</td>
+                    <td>Product Subtotal</td>
                     <td class="total-amount">OMR {{ number_format($order->total_omr, 3) }}</td>
                 </tr>
             </table>
@@ -407,7 +407,7 @@
             <div class="footer-left">
                 <div class="thank-you">Thank you for choosing Artisan Leather.</div>
                 <span style="font-size:11px;">Crafted with passion · Built to last</span><br>
-                <span style="font-size:11px;color:#c5a855;">14-day return policy · Free GCC delivery</span>
+                <span style="font-size:11px;color:#c5a855;">7-day returns on eligible ready-to-ship items · Delivery charges apply</span>
             </div>
             <div class="footer-right">
                 <div class="footer-brand">Artisan Leather</div>

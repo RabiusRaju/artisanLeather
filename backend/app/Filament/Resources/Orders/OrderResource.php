@@ -304,6 +304,7 @@ class OrderResource extends Resource
                                         'cod'      => '💵 Cash on Delivery',
                                         'bank'     => '🏦 Bank Transfer',
                                         'whatsapp' => '📱 WhatsApp Order',
+                                        'pending_confirmation' => '⏳ Pending Confirmation — No Payment Due',
                                     ])
                                     ->default('cod')
                                     ->required(),
@@ -382,12 +383,14 @@ class OrderResource extends Resource
                             'cod'      => 'warning',
                             'bank'     => 'info',
                             'whatsapp' => 'success',
+                            'pending_confirmation' => 'gray',
                             default    => 'gray',
                         })
                         ->formatStateUsing(fn($state) => match($state) {
                             'cod'      => '💵 Cash on Delivery',
                             'bank'     => '🏦 Bank Transfer',
                             'whatsapp' => '📱 WhatsApp Order',
+                            'pending_confirmation' => '⏳ Pending Confirmation — No Payment Due',
                             default    => $state,
                         }),
                     TextEntry::make('created_at')
@@ -506,7 +509,7 @@ class OrderResource extends Resource
                                     </div>
                                     <div style="display:flex;justify-content:space-between;color:#6b7280;">
                                         <span>Shipping</span>
-                                        <span style="color:#059669;font-weight:500;">FREE</span>
+                                        <span style="color:#9B7B3D;font-weight:500;">Confirmed separately</span>
                                     </div>
                                     <div style="display:flex;justify-content:space-between;border-top:2px solid #e5e7eb;padding-top:8px;font-weight:700;font-size:1.1rem;">
                                         <span>Total</span>
@@ -543,7 +546,7 @@ class OrderResource extends Resource
                 TextColumn::make('governorate'),
                 TextColumn::make('payment_method')->badge()
                     ->color(fn($state) => match($state) {
-                        'cod' => 'warning', 'bank' => 'info', 'whatsapp' => 'success', default => 'gray',
+                        'cod' => 'warning', 'bank' => 'info', 'whatsapp' => 'success', 'pending_confirmation' => 'gray', default => 'gray',
                     }),
                 TextColumn::make('total_omr')->label('Total (OMR)')->sortable(),
                 TextColumn::make('status')->badge()
@@ -571,6 +574,7 @@ class OrderResource extends Resource
                 ]),
                 SelectFilter::make('payment_method')->options([
                     'cod' => 'Cash on Delivery', 'bank' => 'Bank Transfer', 'whatsapp' => 'WhatsApp',
+                    'pending_confirmation' => 'Pending Confirmation — No Payment Due',
                 ]),
                 SelectFilter::make('utm_source')
                     ->label('Traffic Source')

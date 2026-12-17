@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8" />
-    <title>{{ $title }} | Artisan Leather</title>
+    <title>{{ str_contains(strtolower($title), 'artisan leather') ? $title : $title . ' | Artisan Leather' }}</title>
     <meta name="description" content="{{ $description }}" />
     <link rel="canonical" href="{{ $url }}" />
 
