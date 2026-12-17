@@ -18,6 +18,21 @@ Use the existing Google Cloud project `artisan-leather-499016`.
 
 The existing service account and the organization policy that blocks service-account key creation remain unchanged.
 
+### Testing status and production authentication
+
+For an External OAuth app whose publishing status remains `Testing`, Google refresh tokens for scopes outside basic profile access can expire after seven days. That mode is suitable only for short staging validation and will make unattended reporting unreliable.
+
+The permanent production plan is:
+
+1. Keep the existing Desktop OAuth client and the two read-only scopes only.
+2. If the authorizing account belongs to the project's Google Workspace organization, use an `Internal` audience where available.
+3. Otherwise complete the Google Auth Platform requirements and move the existing OAuth app to `In production` before generating the production refresh token.
+4. Generate a fresh production authorized-user credential after the publishing status is permanent; do not promote the temporary staging credential file.
+5. Install the production credential independently under `/etc/artisan-leather/` with owner `root`, application group read access, and no world permissions.
+6. Revoke and replace the credential if the authorizing account changes, access is removed, or compromise is suspected.
+
+Publishing the OAuth app does not publish website content, alter GA4/GTM tracking, or grant additional API scopes. Refresh tokens can still be revoked by the user or invalidated by account/security changes, so monitor sanitized `invalid_grant` failures.
+
 ## One-Time Local Authorization
 
 Run from `backend/` on a trusted computer with a browser:
