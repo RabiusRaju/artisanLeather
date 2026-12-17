@@ -2,7 +2,9 @@ name: Deploy Staging Backend (Laravel → Hostinger)
 
 on:
   push:
-    branches: [dev]
+    branches:
+      - dev
+      - 'release-candidate/**'
     paths:
       - 'backend/**'
       - '.github/workflows/deploy-staging-backend.yml'

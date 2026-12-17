@@ -2,7 +2,9 @@ name: Deploy Staging Frontend (React → Hostinger)
 
 on:
   push:
-    branches: [dev]
+    branches:
+      - dev
+      - 'release-candidate/**'
     paths:
       - 'frontend/**'
       - '.github/workflows/deploy-staging-frontend.yml'
