@@ -51,6 +51,8 @@ return [
         'credentials_path' => env('GOOGLE_APPLICATION_CREDENTIALS'),
         'ga4_property_id' => env('GA4_PROPERTY_ID'),
         'search_console_site_url' => env('SEARCH_CONSOLE_SITE_URL'),
+        'ga4_measurement_id' => env('GA4_MEASUREMENT_ID'),
+        'ga4_api_secret' => env('GA4_API_SECRET'),
     ],
 
 ];

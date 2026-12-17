@@ -2,6 +2,7 @@ import { useSetting } from '../hooks/useSettings'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { FaInstagram, FaWhatsapp, FaFacebook, FaGoogle } from 'react-icons/fa'
+import { trackWhatsAppClick } from '../lib/tracking'
 
 const linkGroups = [
   {
@@ -66,6 +67,7 @@ export default function Footer() {
                   href={instagram}
                   target="_blank"
                   rel="noopener noreferrer"
+                  onClick={() => trackWhatsAppClick('footer')}
                   className="text-white/25 hover:text-gold transition-colors duration-300"
                   aria-label="Instagram"
                 >
@@ -137,6 +139,7 @@ export default function Footer() {
                   href={`https://wa.me/${waNumber}`}
                   target="_blank"
                   rel="noopener noreferrer"
+                  onClick={() => trackWhatsAppClick('footer_contact')}
                   className="hover:text-gold transition-colors duration-300"
                 >
                   +{waNumber}

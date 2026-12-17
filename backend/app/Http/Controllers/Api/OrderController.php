@@ -42,6 +42,10 @@ class OrderController extends Controller
             'utm_source'     => 'nullable|string|max:255',
             'utm_medium'     => 'nullable|string|max:255',
             'utm_campaign'   => 'nullable|string|max:255',
+            'utm_term'       => 'nullable|string|max:255',
+            'utm_content'    => 'nullable|string|max:255',
+            'gclid'          => 'nullable|string|max:255',
+            'fbclid'         => 'nullable|string|max:255',
         ]);
 
         return DB::transaction(function () use ($validated) {
@@ -127,6 +131,10 @@ class OrderController extends Controller
                 'utm_source'    => $validated['utm_source']   ?? null,
                 'utm_medium'    => $validated['utm_medium']   ?? null,
                 'utm_campaign'  => $validated['utm_campaign'] ?? null,
+                'utm_term'      => $validated['utm_term'] ?? null,
+                'utm_content'   => $validated['utm_content'] ?? null,
+                'gclid'         => $validated['gclid'] ?? null,
+                'fbclid'        => $validated['fbclid'] ?? null,
             ]);
 
             foreach ($validated['items'] as $item) {

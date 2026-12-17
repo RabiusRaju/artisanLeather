@@ -15,7 +15,7 @@ import { useCurrency }  from '../context/CurrencyContext'
 import { useWishlist }  from '../context/WishlistContext'
 import { useAuth }      from '../context/AuthContext'
 import { fetchProductReviews, submitReview } from '../services/api'
-import { trackViewContent, trackLead } from '../lib/tracking'
+import { trackViewContent, trackProductEnquiry, trackWhatsAppClick } from '../lib/tracking'
 
 const splitCareInstructions = (care = '') =>
   String(care)
@@ -969,7 +969,10 @@ export default function ProductPage() {
                   href={waLink}
                   target="_blank"
                   rel="noopener noreferrer"
-                  onClick={() => trackLead('whatsapp_product_enquiry')}
+                  onClick={() => {
+                    trackProductEnquiry({ productId: product.id, productName: product.name, source: 'primary_cta' })
+                    trackWhatsAppClick('product_enquiry', { item_id: String(product.id) })
+                  }}
                   className="w-full py-4 bg-gold text-dark text-[10px] tracking-[0.35em] uppercase font-bold flex items-center justify-center gap-2.5 hover:bg-gold-300 active:scale-[0.99] transition-all duration-300"
                 >
                   <FaWhatsapp size={15} /> {ctaLabel}
@@ -995,7 +998,10 @@ export default function ProductPage() {
                   href={waLink}
                   target="_blank"
                   rel="noopener noreferrer"
-                  onClick={() => trackLead('whatsapp_product_enquiry')}
+                  onClick={() => {
+                    trackProductEnquiry({ productId: product.id, productName: product.name, source: 'secondary_cta' })
+                    trackWhatsAppClick('product_enquiry', { item_id: String(product.id) })
+                  }}
                   className="w-full py-4 border border-[#25D366]/60 text-[#25D366] text-[10px] tracking-[0.35em] uppercase flex items-center justify-center gap-2.5 hover:bg-[#25D366] hover:text-white hover:border-[#25D366] active:scale-[0.99] transition-all duration-300"
                 >
                   <FaWhatsapp size={15} /> {t('product.enquireWhatsApp')}
@@ -1102,7 +1108,10 @@ export default function ProductPage() {
             href={waLink}
             target="_blank"
             rel="noopener noreferrer"
-            onClick={() => trackLead('whatsapp_product_enquiry_sticky')}
+            onClick={() => {
+              trackProductEnquiry({ productId: product.id, productName: product.name, source: 'sticky_cta' })
+              trackWhatsAppClick('product_enquiry_sticky', { item_id: String(product.id) })
+            }}
             className="w-full py-3 bg-gold text-dark text-[10px] tracking-[0.3em] uppercase font-bold flex items-center justify-center gap-2"
           >
             <FaWhatsapp size={14} /> {ctaLabel}

@@ -4,6 +4,15 @@
 // on admin settings) — each call is a no-op if the global isn't ready yet.
 const CURRENCY = 'OMR'
 
+export function ecommerceItems(items = []) {
+  return items.map((item) => ({
+    item_id: String(item.id ?? item.product_id ?? ''),
+    item_name: item.name ?? item.product_name ?? '',
+    price: parseFloat(item.price ?? item.unit_price ?? item.unit_price_omr ?? 0),
+    quantity: item.quantity ?? 1,
+  }))
+}
+
 function pushDataLayer(payload) {
   if (typeof window === 'undefined') return
   window.dataLayer = window.dataLayer || []
@@ -79,7 +88,7 @@ export function trackViewContent(product) {
     value,
     items: [{ item_id: String(product.id), item_name: product.name, price: value }],
   })
-  pushDataLayer({ event: 'view_item', ecommerce: { currency: CURRENCY, value, item_id: product.id, item_name: product.name } })
+  pushDataLayer({ event: 'view_item', ecommerce: { currency: CURRENCY, value, items: ecommerceItems([product]) } })
 }
 
 export function trackAddToCart(item) {
@@ -97,7 +106,7 @@ export function trackAddToCart(item) {
     value,
     items: [{ item_id: String(item.id), item_name: item.name, price: unitPrice, quantity: item.quantity || 1 }],
   })
-  pushDataLayer({ event: 'add_to_cart', ecommerce: { currency: CURRENCY, value, item_id: item.id, item_name: item.name, quantity: item.quantity } })
+  pushDataLayer({ event: 'add_to_cart', ecommerce: { currency: CURRENCY, value, items: ecommerceItems([item]) } })
 }
 
 export function trackAddToWishlist(product) {
@@ -117,7 +126,7 @@ export function trackAddToWishlist(product) {
   pushDataLayer({ event: 'add_to_wishlist', ecommerce: { currency: CURRENCY, value, item_id: product.id, item_name: product.name } })
 }
 
-export function trackInitiateCheckout({ value, numItems, contentIds = [] }) {
+export function trackInitiateCheckout({ value, numItems, contentIds = [], items = [] }) {
   fbqTrack('InitiateCheckout', {
     value,
     currency: CURRENCY,
@@ -125,30 +134,43 @@ export function trackInitiateCheckout({ value, numItems, contentIds = [] }) {
     content_ids: contentIds.map(String),
     content_type: 'product',
   })
-  gtagEvent('begin_checkout', { currency: CURRENCY, value })
-  pushDataLayer({ event: 'begin_checkout', ecommerce: { currency: CURRENCY, value, num_items: numItems } })
+  const normalizedItems = ecommerceItems(items.length ? items : contentIds.map((id) => ({ id })))
+  gtagEvent('begin_checkout', { currency: CURRENCY, value, items: normalizedItems })
+  pushDataLayer({ event: 'begin_checkout', ecommerce: { currency: CURRENCY, value, items: normalizedItems } })
 }
 
-export function trackPurchase({ orderId, value, items = [] }) {
-  const contentIds = items.map((i) => String(i.id ?? i.product_id ?? ''))
-  fbqTrack('Purchase', {
-    value,
-    currency: CURRENCY,
-    content_type: 'product',
-    content_ids: contentIds,
-  })
-  gtagEvent('purchase', {
-    transaction_id: String(orderId),
-    currency: CURRENCY,
-    value,
-    items: items.map((i) => ({
-      item_id: String(i.id ?? i.product_id ?? ''),
-      item_name: i.name ?? i.product_name ?? '',
-      price: parseFloat(i.price ?? i.unit_price ?? 0),
-      quantity: i.quantity ?? 1,
-    })),
-  })
-  pushDataLayer({ event: 'purchase', ecommerce: { transaction_id: String(orderId), currency: CURRENCY, value } })
+function trackConversion(event, params = {}) {
+  gtagEvent(event, params)
+  pushDataLayer({ event, ...params })
+}
+
+export function trackProductEnquiry({ productId, productName, source }) {
+  const params = { item_id: String(productId), item_name: productName, enquiry_source: source }
+  fbqTrackCustom('ProductEnquiry', params)
+  trackConversion('product_enquiry', params)
+}
+
+export function trackWhatsAppClick(source, context = {}) {
+  const params = { click_source: source, ...context }
+  fbqTrackCustom('WhatsAppClick', params)
+  trackConversion('whatsapp_click', params)
+}
+
+export function trackSubmitOrder({ orderId, value, items = [], paymentMethod }) {
+  const normalizedItems = ecommerceItems(items)
+  const params = { transaction_id: String(orderId), currency: CURRENCY, value, payment_method: paymentMethod, items: normalizedItems }
+  gtagEvent('submit_order', params)
+  pushDataLayer({ event: 'submit_order', ecommerce: params })
+}
+
+export function trackPreorderRequest({ orderId, value, items = [] }) {
+  const params = {
+    transaction_id: String(orderId), currency: CURRENCY, value,
+    items: ecommerceItems(items),
+  }
+  fbqTrack('Lead', { content_name: 'preorder_request', value, currency: CURRENCY })
+  gtagEvent('preorder_request', params)
+  pushDataLayer({ event: 'preorder_request', ecommerce: params })
 }
 
 // source: a short label like 'whatsapp_button', 'whatsapp_product_enquiry', 'contact_form'

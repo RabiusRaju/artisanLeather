@@ -10,7 +10,7 @@ import { useCurrency } from '../context/CurrencyContext'
 import { useAuth }     from '../context/AuthContext'
 import { useToast }    from '../context/ToastContext'
 import { placeOrder }  from '../services/api'
-import { trackInitiateCheckout, trackLead } from '../lib/tracking'
+import { trackInitiateCheckout, trackWhatsAppClick } from '../lib/tracking'
 import { getUtmParams } from '../lib/utm'
 
 const omanGovernorates = [
@@ -111,6 +111,7 @@ export default function CheckoutPage() {
       value: cartTotal,
       numItems: items.reduce((sum, i) => sum + i.quantity, 0),
       contentIds: items.map((i) => i.id),
+      items,
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -140,7 +141,7 @@ export default function CheckoutPage() {
     e.preventDefault()
 
     if (!hasPreorder && payment === 'whatsapp') {
-      trackLead('whatsapp_order')
+      trackWhatsAppClick('checkout_order', { cart_value: total, item_count: items.length })
       window.open(`https://wa.me/${waNumber}?text=${waMessage}`, '_blank')
       return
     }
@@ -172,6 +173,10 @@ export default function CheckoutPage() {
         utm_source:   getUtmParams().utm_source   || null,
         utm_medium:   getUtmParams().utm_medium   || null,
         utm_campaign: getUtmParams().utm_campaign || null,
+        utm_term:     getUtmParams().utm_term     || null,
+        utm_content:  getUtmParams().utm_content  || null,
+        gclid:        getUtmParams().gclid        || null,
+        fbclid:       getUtmParams().fbclid       || null,
       }
 
       const res = await placeOrder(payload)
