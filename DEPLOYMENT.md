@@ -98,3 +98,5 @@ Go to **GitHub repo → Settings → Secrets and variables → Actions → New r
   `php artisan queue:work` in `/var/www/artisanleather/backend` — ask if you want help with this.
 - To set up the Laravel scheduler (if any scheduled tasks are added later), add a cron entry:
   `* * * * * cd /var/www/artisanleather/backend && php artisan schedule:run >> /dev/null 2>&1`
+
+- GA4 Data API and Search Console scheduled reporting authentication is documented in `backend/docs/GOOGLE_REPORTING_OAUTH.md`. Keep OAuth credentials outside `/var/www`, preserve the organization key-creation policy, and keep staging reporting and Measurement Protocol delivery disabled by default.

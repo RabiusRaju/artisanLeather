@@ -10,6 +10,14 @@ class Ga4MeasurementProtocolService
 {
     public function sendPurchase(Order $order): void
     {
+        if (! config('services.google.ga4_measurement_enabled')) {
+            throw new RuntimeException('GA4 Measurement Protocol delivery is disabled.');
+        }
+
+        if (! app()->environment('production') && ! config('services.google.allow_non_production_measurement')) {
+            throw new RuntimeException('GA4 Measurement Protocol delivery is disabled outside production.');
+        }
+
         $measurementId = config('services.google.ga4_measurement_id');
         $apiSecret = config('services.google.ga4_api_secret');
 
@@ -20,7 +28,7 @@ class Ga4MeasurementProtocolService
         $order->loadMissing('items');
 
         Http::asJson()->post('https://www.google-analytics.com/mp/collect', [
-            'client_id' => 'order.' . $order->id,
+            'client_id' => 'order.'.$order->id,
             'events' => [[
                 'name' => 'purchase',
                 'params' => [

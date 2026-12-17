@@ -59,6 +59,8 @@ class ConfirmedPurchaseTrackingTest extends TestCase
 
     public function test_measurement_protocol_purchase_contains_no_customer_pii(): void
     {
+        config()->set('services.google.ga4_measurement_enabled', true);
+        config()->set('services.google.allow_non_production_measurement', true);
         config()->set('services.google.ga4_measurement_id', 'G-TEST');
         config()->set('services.google.ga4_api_secret', 'secret');
         Http::fake(['www.google-analytics.com/*' => Http::response([], 204)]);
@@ -88,6 +90,8 @@ class ConfirmedPurchaseTrackingTest extends TestCase
 
     public function test_job_skips_an_already_tracked_transaction(): void
     {
+        config()->set('services.google.ga4_measurement_enabled', true);
+        config()->set('services.google.allow_non_production_measurement', true);
         $service = $this->mock(Ga4MeasurementProtocolService::class);
         $service->shouldNotReceive('sendPurchase');
         $order = Order::forceCreate([
@@ -98,5 +102,22 @@ class ConfirmedPurchaseTrackingTest extends TestCase
         (new SendConfirmedPurchaseToGa4Job($order->id))->handle($service);
 
         $this->assertNotNull($order->fresh()->purchase_tracked_at);
+    }
+
+    public function test_measurement_delivery_is_disabled_outside_production_by_default(): void
+    {
+        config()->set('services.google.ga4_measurement_enabled', true);
+        config()->set('services.google.allow_non_production_measurement', false);
+        Http::fake();
+
+        $order = Order::forceCreate([
+            'order_number' => 'AL-TEST-4', 'payment_method' => 'cod',
+            'payment_status' => 'paid', 'total_omr' => 25,
+        ]);
+
+        (new SendConfirmedPurchaseToGa4Job($order->id))->handle(app(Ga4MeasurementProtocolService::class));
+
+        Http::assertNothingSent();
+        $this->assertNull($order->fresh()->purchase_tracked_at);
     }
 }

@@ -6,6 +6,7 @@ use App\Models\Analytics\AnalyticsKeyword;
 use App\Models\Analytics\AnalyticsSearchConsole;
 use App\Models\Setting;
 use App\Services\Analytics\SearchConsoleService;
+use App\Services\Google\GoogleAuthErrorSanitizer;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -21,8 +22,13 @@ class SyncSearchConsoleJob implements ShouldQueue
 
     public int $tries = 3;
 
-    public function handle(SearchConsoleService $gsc): void
+    public function handle(): void
     {
+        if (! config('services.google.reporting_enabled')) {
+            return;
+        }
+
+        $gsc = app(SearchConsoleService::class);
         // Search Console data typically lags 2-3 days, so re-pull a window
         // wide enough to catch rows that finalize after the previous run.
         $from = Carbon::today()->subDays(4);
@@ -44,8 +50,9 @@ class SyncSearchConsoleJob implements ShouldQueue
             Setting::set('analytics.gsc_last_sync', now()->toDateTimeString());
             Setting::set('analytics.gsc_last_error', null);
         } catch (Throwable $e) {
-            Log::channel('analytics')->error('Search Console sync failed: ' . $e->getMessage());
-            Setting::set('analytics.gsc_last_error', $e->getMessage());
+            $message = GoogleAuthErrorSanitizer::message($e);
+            Log::channel('analytics')->error($message, ['exception' => $e::class]);
+            Setting::set('analytics.gsc_last_error', $message);
 
             throw $e;
         }

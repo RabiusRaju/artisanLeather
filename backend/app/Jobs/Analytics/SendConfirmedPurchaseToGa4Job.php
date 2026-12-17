@@ -21,7 +21,15 @@ class SendConfirmedPurchaseToGa4Job implements ShouldQueue
 
     public function handle(Ga4MeasurementProtocolService $ga4): void
     {
-        Cache::lock('ga4-purchase-order-' . $this->orderId, 120)->block(10, function () use ($ga4): void {
+        if (! config('services.google.ga4_measurement_enabled')) {
+            return;
+        }
+
+        if (! app()->environment('production') && ! config('services.google.allow_non_production_measurement')) {
+            return;
+        }
+
+        Cache::lock('ga4-purchase-order-'.$this->orderId, 120)->block(10, function () use ($ga4): void {
             $order = Order::findOrFail($this->orderId);
 
             if ($order->payment_status !== 'paid' || $order->purchase_tracked_at !== null) {
