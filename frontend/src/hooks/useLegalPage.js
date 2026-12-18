@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { fetchLegalPage } from '../services/api'
+import { localizeLegalSections } from '../lib/legalPage'
 
 export function useLegalPage(slug) {
   const { i18n } = useTranslation()
@@ -16,10 +17,7 @@ export function useLegalPage(slug) {
   }, [slug])
 
   const title = page ? ((isAr && page.title_ar) ? page.title_ar : page.title) : ''
-  const sections = (page?.sections || []).map(s => ({
-    heading: (isAr && s.heading_ar) ? s.heading_ar : s.heading,
-    body:    (isAr && s.body_ar)    ? s.body_ar    : s.body,
-  }))
+  const sections = localizeLegalSections(page?.sections, isAr)
 
   return { title, lastUpdated: page?.last_updated, sections, loading }
 }

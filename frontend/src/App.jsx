@@ -11,6 +11,7 @@ import { WishlistProvider }  from './context/WishlistContext'
 import { ToastProvider }     from './context/ToastContext'
 import { SettingsProvider } from './hooks/useSettings'
 import { captureUtmParams } from './lib/utm'
+import { recoverLazyImport } from './lib/lazyImportRecovery'
 import ErrorBoundary         from './components/ErrorBoundary'
 import Analytics            from './components/Analytics'
 import Navbar               from './components/Navbar'
@@ -37,9 +38,9 @@ const BlogPostPage      = lazy(() => import('./pages/BlogPostPage'))
 const SurveyPage        = lazy(() => import('./pages/SurveyPage'))
 const SharedProductsPage = lazy(() => import('./pages/SharedProductsPage'))
 const WishlistPage      = lazy(() => import('./pages/WishlistPage'))
-const PrivacyPage       = lazy(() => import('./pages/PrivacyPage'))
-const TermsPage         = lazy(() => import('./pages/TermsPage'))
-const ReturnPolicyPage  = lazy(() => import('./pages/ReturnPolicyPage'))
+const PrivacyPage       = lazy(() => recoverLazyImport(() => import('./pages/PrivacyPage'), 'privacy'))
+const TermsPage         = lazy(() => recoverLazyImport(() => import('./pages/TermsPage'), 'terms'))
+const ReturnPolicyPage  = lazy(() => recoverLazyImport(() => import('./pages/ReturnPolicyPage'), 'returns'))
 const NotFoundPage      = lazy(() => import('./pages/NotFoundPage'))
 
 function RTLSyncer() {
