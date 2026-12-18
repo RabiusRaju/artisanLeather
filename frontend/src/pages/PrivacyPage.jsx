@@ -2,6 +2,7 @@ import { useSetting } from '../hooks/useSettings'
 import { useLegalPage } from '../hooks/useLegalPage'
 import { motion } from 'framer-motion'
 import SEO from '../components/SEO'
+import LegalText from '../components/LegalText'
 
 function Section({ title, children }) {
   return (
@@ -39,7 +40,7 @@ export default function PrivacyPage() {
         ) : (
           sections.map((s, i) => (
             <Section key={i} title={s.heading}>
-              <p>{s.body}</p>
+              <LegalText text={s.body} />
             </Section>
           ))
         )}
