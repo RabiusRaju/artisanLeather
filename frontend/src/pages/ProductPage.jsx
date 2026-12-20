@@ -15,7 +15,7 @@ import { useCurrency }  from '../context/CurrencyContext'
 import { useWishlist }  from '../context/WishlistContext'
 import { useAuth }      from '../context/AuthContext'
 import { fetchProductReviews, submitReview } from '../services/api'
-import { trackViewContent, trackLead } from '../lib/tracking'
+import { trackViewContent, trackWhatsAppClick } from '../lib/tracking'
 
 const splitCareInstructions = (care = '') =>
   String(care)
@@ -438,7 +438,7 @@ export default function ProductPage() {
   }
 
   const { addItem }    = useCart()
-  const { format }     = useCurrency()
+  const { format, currency, convert } = useCurrency()
   const { t, i18n }   = useTranslation()
   const isAr           = i18n.language === 'ar'
   const waNumber = useSetting('business.whatsapp', '96812345678').replace(/[^0-9]/g, '')
@@ -453,8 +453,8 @@ export default function ProductPage() {
   const relatedProducts = related.filter(p => p.id !== product?.id).slice(0, 4)
 
   useEffect(() => {
-    if (product) trackViewContent(product)
-  }, [product])
+    if (product) trackViewContent(product, currency.code, Number(product.price) * currency.rate)
+  }, [product, currency.code, currency.rate])
 
   if (loading) return <ProductSkeleton />
   if (error || !product) return (
@@ -492,7 +492,7 @@ export default function ProductPage() {
 
   const handleAddToCart = () => {
     const color = product.colors?.[activeColor]
-    addItem({
+    const cartItem = {
       id:        product.id,
       slug:      product.slug,
       name:      product.name,
@@ -506,7 +506,8 @@ export default function ProductPage() {
       ctaType,
       image:     product.images?.[0]?.url || null,
       gradient:  `linear-gradient(160deg, #2A1A08, #1A1008, #0A0704)`,
-    })
+    }
+    addItem(cartItem, { currency: currency.code, unitPrice: convert(cartItem.price) })
     setToastVisible(true)
     setTimeout(() => setToastVisible(false), 2800)
   }
@@ -969,7 +970,7 @@ export default function ProductPage() {
                   href={waLink}
                   target="_blank"
                   rel="noopener noreferrer"
-                  onClick={() => trackLead('whatsapp_product_enquiry')}
+                  onClick={() => trackWhatsAppClick('product_enquiry', product)}
                   className="w-full py-4 bg-gold text-dark text-[10px] tracking-[0.35em] uppercase font-bold flex items-center justify-center gap-2.5 hover:bg-gold-300 active:scale-[0.99] transition-all duration-300"
                 >
                   <FaWhatsapp size={15} /> {ctaLabel}
@@ -995,7 +996,7 @@ export default function ProductPage() {
                   href={waLink}
                   target="_blank"
                   rel="noopener noreferrer"
-                  onClick={() => trackLead('whatsapp_product_enquiry')}
+                  onClick={() => trackWhatsAppClick('product_enquiry', product)}
                   className="w-full py-4 border border-[#25D366]/60 text-[#25D366] text-[10px] tracking-[0.35em] uppercase flex items-center justify-center gap-2.5 hover:bg-[#25D366] hover:text-white hover:border-[#25D366] active:scale-[0.99] transition-all duration-300"
                 >
                   <FaWhatsapp size={15} /> {t('product.enquireWhatsApp')}
@@ -1102,7 +1103,7 @@ export default function ProductPage() {
             href={waLink}
             target="_blank"
             rel="noopener noreferrer"
-            onClick={() => trackLead('whatsapp_product_enquiry_sticky')}
+            onClick={() => trackWhatsAppClick('product_enquiry_sticky', product)}
             className="w-full py-3 bg-gold text-dark text-[10px] tracking-[0.3em] uppercase font-bold flex items-center justify-center gap-2"
           >
             <FaWhatsapp size={14} /> {ctaLabel}

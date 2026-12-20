@@ -1,4 +1,5 @@
 import { useSetting } from '../hooks/useSettings'
+import { trackWhatsAppClick } from '../lib/tracking'
 import { useLegalPage } from '../hooks/useLegalPage'
 import { motion } from 'framer-motion'
 import SEO from '../components/SEO'
@@ -56,6 +57,7 @@ export default function ReturnPolicyPage() {
               <p>
                 <a
                   href={`https://wa.me/${waNumber}`}
+                  onClick={() => trackWhatsAppClick('return_policy')}
                   className="text-gold/70 hover:text-gold transition-colors"
                   target="_blank"
                   rel="noopener noreferrer"

@@ -1,4 +1,5 @@
 import { useSetting } from '../hooks/useSettings'
+import { trackWhatsAppClick } from '../lib/tracking'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { FaInstagram, FaWhatsapp, FaFacebook, FaGoogle } from 'react-icons/fa'
@@ -74,6 +75,7 @@ export default function Footer() {
               )}
               <a
                 href={`https://wa.me/${waNumber}`}
+                onClick={() => trackWhatsAppClick('footer')}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="text-white/25 hover:text-gold transition-colors duration-300"
@@ -135,6 +137,7 @@ export default function Footer() {
               <li>
                 <a
                   href={`https://wa.me/${waNumber}`}
+                  onClick={() => trackWhatsAppClick('footer_contact')}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="hover:text-gold transition-colors duration-300"

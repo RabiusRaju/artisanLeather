@@ -2,42 +2,95 @@ import { useEffect, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { Helmet } from 'react-helmet-async'
 import { useSettings } from '../hooks/useSettings'
-import { trackPageView } from '../lib/tracking'
+import { clearTrackingQueues, flushTrackingQueues, trackPageView } from '../lib/tracking'
 
-function injectScript(id, js) {
-  if (document.getElementById(id)) return
-  const el = document.createElement('script')
-  el.id = id
-  el.innerHTML = js
-  document.head.appendChild(el)
+const ID_PATTERNS = {
+  ga4: /^G-[A-Z0-9]+$/,
+  gtm: /^GTM-[A-Z0-9]+$/,
+  pixel: /^\d{5,20}$/,
+  clarity: /^[a-z0-9]+$/i,
+}
+
+function validId(value, pattern) {
+  const id = String(value || '').trim()
+  return pattern.test(id) ? id : ''
 }
 
 function injectScriptSrc(id, src) {
   if (document.getElementById(id)) return
-  const el = document.createElement('script')
-  el.id    = id
-  el.async = true
-  el.src   = src
-  document.head.appendChild(el)
+  const element = document.createElement('script')
+  element.id = id
+  element.async = true
+  element.src = src
+  document.head.appendChild(element)
+}
+
+function initializeGa4(measurementId) {
+  window.dataLayer = window.dataLayer || []
+  window.gtag = window.gtag || function gtag() { window.dataLayer.push(arguments) }
+  window.__artisanGa4Ids = window.__artisanGa4Ids || new Set()
+  if (window.__artisanGa4Ids.has(measurementId)) return
+  window.__artisanGa4Ids.add(measurementId)
+  window.gtag('js', new Date())
+  window.gtag('config', measurementId, { send_page_view: false })
+  injectScriptSrc('ga4-loader', `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(measurementId)}`)
+}
+
+function initializeGtm(containerId) {
+  if (document.getElementById('gtm-loader')) return
+  window.artisanGtmLayer = window.artisanGtmLayer || []
+  window.artisanGtmLayer.push({ 'gtm.start': Date.now(), event: 'gtm.js' })
+  injectScriptSrc('gtm-loader', `https://www.googletagmanager.com/gtm.js?id=${encodeURIComponent(containerId)}&l=artisanGtmLayer`)
+}
+
+function initializeMeta(pixelId) {
+  if (!window.fbq) {
+    const fbq = function fbq() {
+      if (fbq.callMethod) fbq.callMethod.apply(fbq, arguments)
+      else fbq.queue.push(arguments)
+    }
+    fbq.push = fbq
+    fbq.loaded = true
+    fbq.version = '2.0'
+    fbq.queue = []
+    window.fbq = fbq
+    window._fbq = fbq
+  }
+  window.__artisanMetaPixelIds = window.__artisanMetaPixelIds || new Set()
+  if (!window.__artisanMetaPixelIds.has(pixelId)) {
+    window.__artisanMetaPixelIds.add(pixelId)
+    window.fbq('init', pixelId)
+  }
+  injectScriptSrc('meta-pixel-loader', 'https://connect.facebook.net/en_US/fbevents.js')
+}
+
+function initializeClarity(projectId) {
+  if (document.getElementById('ms-clarity-loader')) return
+  window.clarity = window.clarity || function clarity() {
+    window.clarity.q = window.clarity.q || []
+    window.clarity.q.push(arguments)
+  }
+  injectScriptSrc('ms-clarity-loader', `https://www.clarity.ms/tag/${encodeURIComponent(projectId)}`)
 }
 
 export default function Analytics() {
-  const s = useSettings()
+  const settings = useSettings()
   const { pathname } = useLocation()
-  const [analyticsAllowed, setAnalyticsAllowed] = useState(() => {
-    if (typeof window === 'undefined') return false
-    return localStorage.getItem('al_cookie_consent') === 'accepted'
-  })
+  const [analyticsAllowed, setAnalyticsAllowed] = useState(() => (
+    typeof window !== 'undefined' && localStorage.getItem('al_cookie_consent') === 'accepted'
+  ))
 
-  const ga4     = (s['seo.google_analytics']  || '').trim()
-  const gtm     = (s['seo.google_tag_manager'] || '').trim()
-  const pixel   = (s['seo.meta_pixel']        || '').trim()
-  const clarity = (s['seo.clarity']           || '').trim()
-  const gsc     = (s['seo.search_console']    || '').trim()
+  const ga4 = validId(settings['seo.google_analytics'], ID_PATTERNS.ga4)
+  const gtm = validId(settings['seo.google_tag_manager'], ID_PATTERNS.gtm)
+  const pixel = validId(settings['seo.meta_pixel'], ID_PATTERNS.pixel)
+  const clarity = validId(settings['seo.clarity'], ID_PATTERNS.clarity)
+  const gsc = String(settings['seo.search_console'] || '').trim()
 
   useEffect(() => {
     const updateConsent = () => {
-      setAnalyticsAllowed(localStorage.getItem('al_cookie_consent') === 'accepted')
+      const accepted = localStorage.getItem('al_cookie_consent') === 'accepted'
+      setAnalyticsAllowed(accepted)
+      if (!accepted) clearTrackingQueues()
     }
     window.addEventListener('al-cookie-consent', updateConsent)
     window.addEventListener('storage', updateConsent)
@@ -49,65 +102,19 @@ export default function Analytics() {
 
   useEffect(() => {
     if (!analyticsAllowed) return
-
-    // ── Google Analytics 4 ───────────────────────────────────────────────
-    if (ga4) {
-      injectScriptSrc('ga4-loader', `https://www.googletagmanager.com/gtag/js?id=${ga4}`)
-      injectScript('ga4-init', `
-        window.dataLayer = window.dataLayer || [];
-        function gtag(){dataLayer.push(arguments);}
-        gtag('js', new Date());
-        gtag('config', '${ga4}', { send_page_view: false });
-      `)
-    }
-
-    // ── Google Tag Manager ───────────────────────────────────────────────
-    if (gtm) {
-      injectScript('gtm-init', `
-        (function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
-        new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
-        j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
-        'https://www.googletagmanager.com/gtm.js?id='+i+dl;
-        f.parentNode.insertBefore(j,f);
-        })(window,document,'script','dataLayer','${gtm}');
-      `)
-    }
-
-    // ── Meta (Facebook) Pixel ────────────────────────────────────────────
-    if (pixel) {
-      injectScript('meta-pixel', `
-        !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?
-        n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;
-        n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;
-        t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}
-        (window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
-        fbq('init','${pixel}');
-      `)
-    }
-
-    // ── Microsoft Clarity ────────────────────────────────────────────────
-    if (clarity) {
-      injectScript('ms-clarity', `
-        (function(c,l,a,r,i,t,y){c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
-        t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
-        y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
-        })(window,document,"clarity","script","${clarity}");
-      `)
-    }
+    if (ga4) initializeGa4(ga4)
+    if (gtm) initializeGtm(gtm)
+    if (pixel) initializeMeta(pixel)
+    if (clarity) initializeClarity(clarity)
+    flushTrackingQueues()
   }, [analyticsAllowed, ga4, gtm, pixel, clarity])
 
-  // ── Fire a page view on every route change (initial load + in-app nav) ──
-  // SPA navigation never reloads the document, so without this, GA4/Meta only
-  // ever see the very first URL the visitor landed on — every page after
-  // that goes untracked. A short delay lets each page's <SEO>/Helmet title
-  // commit first so page_title isn't stale from the previous page.
   useEffect(() => {
-    if (!analyticsAllowed) return
+    if (!analyticsAllowed || (!ga4 && !pixel)) return
     const timer = setTimeout(() => trackPageView(pathname, document.title), 50)
     return () => clearTimeout(timer)
-  }, [analyticsAllowed, pathname])
+  }, [analyticsAllowed, pathname, ga4, pixel])
 
-  // Google Search Console only needs a meta tag — no script
   return gsc ? (
     <Helmet>
       <meta name="google-site-verification" content={gsc} />

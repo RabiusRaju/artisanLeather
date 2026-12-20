@@ -1,165 +1,274 @@
-// Central event tracking — fans every conversion event out to Meta Pixel,
-// GA4 (gtag), and the GTM dataLayer in one call. Safe to call before the
-// pixel/gtag scripts finish loading (Analytics.jsx injects them async based
-// on admin settings) — each call is a no-op if the global isn't ready yet.
-const CURRENCY = 'OMR'
-
-function pushDataLayer(payload) {
-  if (typeof window === 'undefined') return
-  window.dataLayer = window.dataLayer || []
-  window.dataLayer.push(payload)
-}
-
-function fbqTrack(event, params) {
-  if (typeof window !== 'undefined' && typeof window.fbq === 'function') {
-    window.fbq('track', event, params)
-  }
-}
-
-// Meta only lets you fire arbitrary event names (anything not in its fixed
-// "standard events" list — Lead, Purchase, etc.) through 'trackCustom'.
-function fbqTrackCustom(event, params) {
-  if (typeof window !== 'undefined' && typeof window.fbq === 'function') {
-    window.fbq('trackCustom', event, params)
-  }
-}
-
-function gtagEvent(event, params) {
-  if (typeof window !== 'undefined' && typeof window.gtag === 'function') {
-    window.gtag('event', event, params)
-  }
-}
-
-// Maps a route to a short key used to build a distinctly-named event for
-// that specific page (e.g. 'homepage' -> page_view_homepage / PageViewHomepage),
-// on top of the standard page_view — so each of these pages gets its own
-// easy-to-find event in GA4/Meta instead of being lumped under one generic
-// pageview. Sub-paths (e.g. /collections/bags) still match their parent.
+const CONSENT_KEY = 'al_cookie_consent'
+const DEFAULT_CURRENCY = 'OMR'
+const pendingGoogleEvents = []
+const pendingMetaEvents = []
+const recentEvents = new Map()
 const NAMED_PAGES = [
-  { match: (p) => p === '/',        key: 'homepage' },
-  { match: (p) => p === '/blog',    key: 'journal' },
-  { match: (p) => p === '/about',   key: 'our_story' },
-  { match: (p) => p === '/contact', key: 'contact' },
-  { match: (p) => p === '/privacy', key: 'privacy_policy' },
-  { match: (p) => p === '/terms',   key: 'terms_of_condition' },
-  { match: (p) => p.startsWith('/collections'), key: 'collections' },
+  { match: (path) => path === '/', key: 'homepage' },
+  { match: (path) => path === '/blog', key: 'journal' },
+  { match: (path) => path === '/about', key: 'our_story' },
+  { match: (path) => path === '/contact', key: 'contact' },
+  { match: (path) => path === '/privacy', key: 'privacy_policy' },
+  { match: (path) => path === '/terms', key: 'terms_of_condition' },
+  { match: (path) => path.startsWith('/collections'), key: 'collections' },
 ]
 
-function toPascalCase(key) {
-  return key.split('_').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join('')
+function hasAnalyticsConsent() {
+  return typeof window !== 'undefined' && window.localStorage?.getItem(CONSENT_KEY) === 'accepted'
+}
+
+function normalizeCurrency(currency) {
+  const code = String(currency || DEFAULT_CURRENCY).trim().toUpperCase()
+  return /^[A-Z]{3}$/.test(code) ? code : DEFAULT_CURRENCY
+}
+
+function normalizedItem(item, quantity = item?.quantity || 1) {
+  return {
+    item_id: String(item?.id ?? item?.product_id ?? ''),
+    item_name: item?.name ?? item?.product_name ?? '',
+    item_category: item?.category?.name ?? item?.category ?? '',
+    price: Number.parseFloat(item?.price ?? item?.unit_price ?? 0) || 0,
+    quantity: Number(quantity) || 1,
+  }
+}
+
+function metaContents(items) {
+  return items.map((item) => ({ id: item.item_id, quantity: item.quantity, item_price: item.price }))
+}
+
+function isRecent(key, duration = 1000) {
+  const now = Date.now()
+  const previous = recentEvents.get(key)
+  recentEvents.set(key, now)
+  return previous && now - previous < duration
+}
+
+function toPascalCase(value) {
+  return value.split('_').map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join('')
+}
+
+function sendGoogle(event, params) {
+  if (!hasAnalyticsConsent()) return
+  if (typeof window.gtag === 'function') window.gtag('event', event, params)
+  else pendingGoogleEvents.push([event, params])
+}
+
+function sendMeta(method, event, params, options) {
+  if (!hasAnalyticsConsent()) return
+  if (typeof window.fbq === 'function') window.fbq(method, event, params, options)
+  else pendingMetaEvents.push([method, event, params, options])
+}
+
+export function flushTrackingQueues() {
+  if (!hasAnalyticsConsent()) return
+  if (typeof window.gtag === 'function') {
+    pendingGoogleEvents.splice(0).forEach(([event, params]) => window.gtag('event', event, params))
+  }
+  if (typeof window.fbq === 'function') {
+    pendingMetaEvents.splice(0).forEach((args) => window.fbq(...args))
+  }
+}
+
+export function clearTrackingQueues() {
+  pendingGoogleEvents.length = 0
+  pendingMetaEvents.length = 0
 }
 
 export function trackPageView(pathname, title) {
-  const pageLocation = typeof window !== 'undefined' ? window.location.href : pathname
+  if (isRecent(`page_view:${pathname}`, 500)) return
+  const params = {
+    page_path: pathname,
+    page_location: typeof window !== 'undefined' ? window.location.href : pathname,
+    page_title: title,
+  }
+  sendGoogle('page_view', params)
+  sendMeta('track', 'PageView', {})
 
-  gtagEvent('page_view', { page_path: pathname, page_location: pageLocation, page_title: title })
-  fbqTrack('PageView', {})
-  pushDataLayer({ event: 'page_view', page_path: pathname, page_title: title })
-
-  const namedPage = NAMED_PAGES.find((p) => p.match(pathname))
+  const namedPage = NAMED_PAGES.find((page) => page.match(pathname))
   if (namedPage) {
-    const eventName = `page_view_${namedPage.key}`
-    gtagEvent(eventName, { page_path: pathname, page_title: title })
-    fbqTrackCustom(`PageView${toPascalCase(namedPage.key)}`, { page_path: pathname })
-    pushDataLayer({ event: eventName, page_path: pathname, page_title: title })
+    sendGoogle(`page_view_${namedPage.key}`, params)
+    sendMeta('trackCustom', `PageView${toPascalCase(namedPage.key)}`, { page_path: pathname })
   }
 }
 
-export function trackViewContent(product) {
-  const value = parseFloat(product.price) || 0
-  fbqTrack('ViewContent', {
-    content_name: product.name,
-    content_ids: [String(product.id)],
-    content_type: 'product',
-    value,
-    currency: CURRENCY,
-  })
-  gtagEvent('view_item', {
-    currency: CURRENCY,
-    value,
-    items: [{ item_id: String(product.id), item_name: product.name, price: value }],
-  })
-  pushDataLayer({ event: 'view_item', ecommerce: { currency: CURRENCY, value, item_id: product.id, item_name: product.name } })
-}
-
-export function trackAddToCart(item) {
-  const unitPrice = parseFloat(item.price) || 0
-  const value = unitPrice * (item.quantity || 1)
-  fbqTrack('AddToCart', {
-    content_name: item.name,
-    content_ids: [String(item.id)],
-    content_type: 'product',
-    value,
-    currency: CURRENCY,
-  })
-  gtagEvent('add_to_cart', {
-    currency: CURRENCY,
-    value,
-    items: [{ item_id: String(item.id), item_name: item.name, price: unitPrice, quantity: item.quantity || 1 }],
-  })
-  pushDataLayer({ event: 'add_to_cart', ecommerce: { currency: CURRENCY, value, item_id: item.id, item_name: item.name, quantity: item.quantity } })
-}
-
-export function trackAddToWishlist(product) {
-  const value = parseFloat(product.price) || 0
-  fbqTrack('AddToWishlist', {
-    content_name: product.name,
-    content_ids: [String(product.id)],
-    content_type: 'product',
-    value,
-    currency: CURRENCY,
-  })
-  gtagEvent('add_to_wishlist', {
-    currency: CURRENCY,
-    value,
-    items: [{ item_id: String(product.id), item_name: product.name, price: value }],
-  })
-  pushDataLayer({ event: 'add_to_wishlist', ecommerce: { currency: CURRENCY, value, item_id: product.id, item_name: product.name } })
-}
-
-export function trackInitiateCheckout({ value, numItems, contentIds = [] }) {
-  fbqTrack('InitiateCheckout', {
-    value,
-    currency: CURRENCY,
-    num_items: numItems,
-    content_ids: contentIds.map(String),
+export function trackViewItemList({ items = [], listId = 'collections', listName = 'Collections' }) {
+  const normalized = items.map((item) => normalizedItem(item))
+  if (!normalized.length || isRecent(`view_item_list:${listId}:${normalized.map((item) => item.item_id).join(',')}`)) return
+  sendGoogle('view_item_list', { item_list_id: listId, item_list_name: listName, items: normalized })
+  sendMeta('trackCustom', 'ViewCategory', {
+    content_name: listName,
+    content_category: listId,
+    content_ids: normalized.map((item) => item.item_id),
+    contents: metaContents(normalized),
     content_type: 'product',
   })
-  gtagEvent('begin_checkout', { currency: CURRENCY, value })
-  pushDataLayer({ event: 'begin_checkout', ecommerce: { currency: CURRENCY, value, num_items: numItems } })
 }
 
-export function trackPurchase({ orderId, value, items = [] }) {
-  const contentIds = items.map((i) => String(i.id ?? i.product_id ?? ''))
-  fbqTrack('Purchase', {
-    value,
-    currency: CURRENCY,
+export function trackViewContent(product, currency = DEFAULT_CURRENCY, convertedPrice) {
+  const item = normalizedItem(product)
+  if (!item.item_id || isRecent(`view_item:${item.item_id}`)) return
+  const code = normalizeCurrency(currency)
+  const trackedItem = { ...item, price: Number.parseFloat(convertedPrice ?? item.price) || 0 }
+  sendMeta('track', 'ViewContent', {
+    content_name: trackedItem.item_name,
+    content_category: trackedItem.item_category,
+    content_ids: [trackedItem.item_id],
+    contents: metaContents([trackedItem]),
     content_type: 'product',
-    content_ids: contentIds,
+    value: trackedItem.price,
+    currency: code,
   })
-  gtagEvent('purchase', {
-    transaction_id: String(orderId),
-    currency: CURRENCY,
-    value,
-    items: items.map((i) => ({
-      item_id: String(i.id ?? i.product_id ?? ''),
-      item_name: i.name ?? i.product_name ?? '',
-      price: parseFloat(i.price ?? i.unit_price ?? 0),
-      quantity: i.quantity ?? 1,
-    })),
-  })
-  pushDataLayer({ event: 'purchase', ecommerce: { transaction_id: String(orderId), currency: CURRENCY, value } })
+  sendGoogle('view_item', { currency: code, value: trackedItem.price, items: [trackedItem] })
 }
 
-// source: a short label like 'whatsapp_button', 'whatsapp_product_enquiry', 'contact_form'
+export function trackAddToCart(item, currency = DEFAULT_CURRENCY, convertedUnitPrice) {
+  const normalized = normalizedItem(item)
+  const code = normalizeCurrency(currency)
+  const trackedItem = { ...normalized, price: Number.parseFloat(convertedUnitPrice ?? normalized.price) || 0 }
+  const value = trackedItem.price * trackedItem.quantity
+  sendMeta('track', 'AddToCart', {
+    content_name: trackedItem.item_name,
+    content_category: trackedItem.item_category,
+    content_ids: [trackedItem.item_id],
+    contents: metaContents([trackedItem]),
+    content_type: 'product',
+    value,
+    currency: code,
+  })
+  sendGoogle('add_to_cart', { currency: code, value, items: [trackedItem] })
+}
+
+export function trackRemoveFromCart(item, currency = DEFAULT_CURRENCY, convertedUnitPrice) {
+  const normalized = normalizedItem(item)
+  const code = normalizeCurrency(currency)
+  const trackedItem = { ...normalized, price: Number.parseFloat(convertedUnitPrice ?? normalized.price) || 0 }
+  const value = trackedItem.price * trackedItem.quantity
+  sendMeta('trackCustom', 'RemoveFromCart', {
+    content_name: trackedItem.item_name,
+    content_ids: [trackedItem.item_id],
+    contents: metaContents([trackedItem]),
+    content_type: 'product',
+    value,
+    currency: code,
+  })
+  sendGoogle('remove_from_cart', { currency: code, value, items: [trackedItem] })
+}
+
+export function trackViewCart({ items = [], value = 0, currency = DEFAULT_CURRENCY }) {
+  const normalized = items.map((item) => normalizedItem(item))
+  if (!normalized.length || isRecent(`view_cart:${normalized.map((item) => `${item.item_id}:${item.quantity}`).join(',')}`)) return
+  const code = normalizeCurrency(currency)
+  sendGoogle('view_cart', { currency: code, value, items: normalized })
+  sendMeta('trackCustom', 'ViewCart', {
+    content_ids: normalized.map((item) => item.item_id),
+    contents: metaContents(normalized),
+    content_type: 'product',
+    value,
+    currency: code,
+  })
+}
+
+export function trackAddToWishlist(product, currency = DEFAULT_CURRENCY, convertedPrice) {
+  const item = normalizedItem(product)
+  const code = normalizeCurrency(currency)
+  const trackedItem = { ...item, price: Number.parseFloat(convertedPrice ?? item.price) || 0 }
+  sendMeta('track', 'AddToWishlist', {
+    content_name: trackedItem.item_name,
+    content_ids: [trackedItem.item_id],
+    contents: metaContents([trackedItem]),
+    content_type: 'product',
+    value: trackedItem.price,
+    currency: code,
+  })
+  sendGoogle('add_to_wishlist', { currency: code, value: trackedItem.price, items: [trackedItem] })
+}
+
+export function trackInitiateCheckout({ value, items = [], currency = DEFAULT_CURRENCY }) {
+  const normalized = items.map((item) => normalizedItem(item))
+  if (!normalized.length || isRecent(`begin_checkout:${normalized.map((item) => `${item.item_id}:${item.quantity}`).join(',')}`)) return
+  const code = normalizeCurrency(currency)
+  const numericValue = Number.parseFloat(value) || 0
+  sendMeta('track', 'InitiateCheckout', {
+    value: numericValue,
+    currency: code,
+    num_items: normalized.reduce((sum, item) => sum + item.quantity, 0),
+    content_ids: normalized.map((item) => item.item_id),
+    contents: metaContents(normalized),
+    content_type: 'product',
+  })
+  sendGoogle('begin_checkout', { currency: code, value: numericValue, items: normalized })
+}
+
+export function trackAddPaymentInfo({ paymentType, value, items = [], currency = DEFAULT_CURRENCY }) {
+  const normalized = items.map((item) => normalizedItem(item))
+  const code = normalizeCurrency(currency)
+  const numericValue = Number.parseFloat(value) || 0
+  sendGoogle('add_payment_info', { currency: code, value: numericValue, payment_type: paymentType, items: normalized })
+  sendMeta('track', 'AddPaymentInfo', {
+    content_category: paymentType,
+    content_ids: normalized.map((item) => item.item_id),
+    contents: metaContents(normalized),
+    content_type: 'product',
+    value: numericValue,
+    currency: code,
+  })
+}
+
+export function trackOrderSubmitted({ orderId, value, items = [], currency = DEFAULT_CURRENCY, paymentType }) {
+  const normalized = items.map((item) => normalizedItem(item))
+  const code = normalizeCurrency(currency)
+  const numericValue = Number.parseFloat(value) || 0
+  sendGoogle('submit_order', {
+    transaction_id: String(orderId), currency: code, value: numericValue, payment_type: paymentType, items: normalized,
+  })
+  sendMeta('trackCustom', 'SubmitOrder', {
+    order_id: String(orderId),
+    content_ids: normalized.map((item) => item.item_id),
+    contents: metaContents(normalized),
+    content_type: 'product',
+    value: numericValue,
+    currency: code,
+  })
+}
+
+export function trackPurchase({ orderId, value, items = [], currency = DEFAULT_CURRENCY }) {
+  if (!orderId || typeof window === 'undefined') return false
+  const guardKey = `al_tracked_purchase_${orderId}`
+  if (window.localStorage?.getItem(guardKey)) return false
+  const normalized = items.map((item) => normalizedItem(item))
+  const code = normalizeCurrency(currency)
+  const numericValue = Number.parseFloat(value) || 0
+  window.localStorage?.setItem(guardKey, '1')
+  sendMeta('track', 'Purchase', {
+    order_id: String(orderId), value: numericValue, currency: code, content_type: 'product',
+    content_ids: normalized.map((item) => item.item_id), contents: metaContents(normalized),
+  }, { eventID: `purchase-${orderId}` })
+  sendGoogle('purchase', { transaction_id: String(orderId), currency: code, value: numericValue, items: normalized })
+  return true
+}
+
+export function trackSearch(searchTerm) {
+  const term = String(searchTerm || '').trim()
+  if (!term) return
+  sendGoogle('search', { search_term: term })
+  sendMeta('track', 'Search', { search_string: term })
+}
+
+export function trackWhatsAppClick(source, product = null) {
+  const params = {
+    contact_method: 'whatsapp',
+    link_source: source,
+    ...(product ? { item_id: String(product.id), item_name: product.name } : {}),
+  }
+  sendGoogle('whatsapp_click', params)
+  sendMeta('track', 'Contact', params)
+}
+
 export function trackLead(source) {
-  fbqTrack('Lead', { content_name: source })
-  gtagEvent('generate_lead', { lead_source: source })
-  pushDataLayer({ event: 'generate_lead', lead_source: source })
+  sendGoogle('generate_lead', { lead_source: source })
+  sendMeta('track', 'Lead', { content_name: source })
 }
 
-// method: 'whatsapp' | 'facebook' | 'x' | 'linkedin' | 'copy_link'
 export function trackShare(method, contentName) {
-  gtagEvent('share', { method, content_type: 'article', item_id: contentName })
-  pushDataLayer({ event: 'share', method, content_name: contentName })
+  sendGoogle('share', { method, content_type: 'article', item_id: contentName })
 }
