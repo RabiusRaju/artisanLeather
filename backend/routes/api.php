@@ -19,7 +19,12 @@ use App\Http\Controllers\Api\WishlistController;
 use App\Http\Controllers\Api\LegalPageController;
 use App\Http\Controllers\Api\ProductShareLinkController;
 use App\Http\Controllers\Api\NewsletterSubscriberController;
+use App\Http\Controllers\Api\MetaCatalogFeedController;
 use Illuminate\Support\Facades\Route;
+
+Route::get('/meta/catalog-feed.csv', MetaCatalogFeedController::class)
+    ->middleware('throttle:30,1')
+    ->name('meta.catalog-feed');
 
 Route::prefix('v1')->middleware('throttle:120,1')->group(function () {
     // Public — 120 requests/minute per IP
