@@ -1,9 +1,9 @@
 import { useSetting } from '../hooks/useSettings'
+import { trackWhatsAppClick } from '../lib/tracking'
 import { useLegalPage } from '../hooks/useLegalPage'
 import { motion } from 'framer-motion'
 import SEO from '../components/SEO'
 import LegalText from '../components/LegalText'
-import { trackWhatsAppClick } from '../lib/tracking'
 
 function Section({ title, children }) {
   return (
@@ -57,10 +57,10 @@ export default function ReturnPolicyPage() {
               <p>
                 <a
                   href={`https://wa.me/${waNumber}`}
+                  onClick={() => trackWhatsAppClick('return_policy')}
                   className="text-gold/70 hover:text-gold transition-colors"
                   target="_blank"
                   rel="noopener noreferrer"
-                  onClick={() => trackWhatsAppClick('return_policy')}
                 >
                   WhatsApp: +{waNumber}
                 </a>

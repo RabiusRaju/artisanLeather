@@ -10,6 +10,7 @@ import { PiWalletThin, PiHandbagThin, PiBeltThin, PiSparkleThin } from 'react-ic
 import { useProducts }  from '../hooks/useProducts'
 import { useBrands }   from '../hooks/useBrands'
 import { useCategories } from '../hooks/useCategories'
+import { trackViewItemList } from '../lib/tracking'
 
 // Fallback icons for known categories when no image is set
 const CATEGORY_ICONS = {
@@ -180,6 +181,15 @@ export default function CollectionsPage() {
     ? (activeCategory?.name || t(`collections.${category}`, { defaultValue: category.charAt(0).toUpperCase() + category.slice(1) }))
     : t('collections.allPieces')
   const activeBrand = brands.find(b => b.slug === brandFilter)
+
+  useEffect(() => {
+    if (loading || products.length === 0) return
+    trackViewItemList({
+      items: products,
+      listId: category || brandFilter || 'all-products',
+      listName: category || activeBrand?.name || 'All Collections',
+    })
+  }, [loading, products, category, brandFilter, activeBrand?.name])
 
   const seoTitle = activeBrand
     ? `${activeBrand.name} — Handcrafted Leather`

@@ -6,7 +6,7 @@ import { motion } from 'framer-motion'
 import { HiCheckCircle } from 'react-icons/hi'
 import { FaWhatsapp, FaInstagram } from 'react-icons/fa'
 import { useCurrency } from '../context/CurrencyContext'
-import { trackPreorderRequest, trackSubmitOrder, trackWhatsAppClick } from '../lib/tracking'
+import { trackOrderSubmitted, trackPreorderRequest, trackWhatsAppClick } from '../lib/tracking'
 
 const paymentLabels = {
   cod:       'Cash on Delivery',
@@ -26,9 +26,21 @@ export default function OrderConfirmation() {
     const guardKey = `al_tracked_purchase_${state.orderNum}`
     if (sessionStorage.getItem(guardKey)) return
     sessionStorage.setItem(guardKey, '1')
-    trackSubmitOrder({ orderId: state.orderNum, value: state.total, items: state.items || [], paymentMethod: state.payment })
     if (state.payment === 'pending_confirmation') {
-      trackPreorderRequest({ orderId: state.orderNum, value: state.total, items: state.items || [] })
+      trackPreorderRequest({
+        orderId: state.orderNum,
+        value: state.trackingTotal ?? state.total,
+        currency: state.trackingCurrency || 'OMR',
+        items: state.items || [],
+      })
+    } else {
+      trackOrderSubmitted({
+        orderId: state.orderNum,
+        value: state.trackingTotal ?? state.total,
+        currency: state.trackingCurrency || 'OMR',
+        paymentType: state.payment,
+        items: state.items || [],
+      })
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -206,9 +218,9 @@ export default function OrderConfirmation() {
         </Link>
         <a
           href={`https://wa.me/${waNumber}?text=${waMessage}`}
+          onClick={() => trackWhatsAppClick('order_confirmation')}
           target="_blank"
           rel="noopener noreferrer"
-          onClick={() => trackWhatsAppClick('order_confirmation', { order_id: orderNum })}
           className="flex-1 py-4 border border-[#25D366]/50 text-[#25D366] text-[10px] tracking-[0.3em] uppercase flex items-center justify-center gap-2 hover:bg-[#25D366] hover:text-white hover:border-[#25D366] transition-all duration-300"
         >
           <FaWhatsapp size={13} /> Track on WhatsApp

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useSetting } from '../hooks/useSettings'
 import SEO from '../components/SEO'
 import { Link, useNavigate } from 'react-router-dom'
@@ -8,11 +8,11 @@ import { HiTrash, HiShoppingBag, HiArrowLeft, HiTag, HiX } from 'react-icons/hi'
 import { FaWhatsapp } from 'react-icons/fa'
 import { useCart }     from '../context/CartContext'
 import { useCurrency } from '../context/CurrencyContext'
-import { trackWhatsAppClick } from '../lib/tracking'
+import { trackViewCart, trackWhatsAppClick } from '../lib/tracking'
 
 function CartItem({ item }) {
   const { removeItem, updateQty } = useCart()
-  const { format } = useCurrency()
+  const { format, currency, convert } = useCurrency()
   const { i18n } = useTranslation()
   const isAr = i18n.language === 'ar'
   const name = isAr && item.name_ar ? item.name_ar : item.name
@@ -62,7 +62,7 @@ function CartItem({ item }) {
 
           {/* Remove */}
           <button
-            onClick={() => removeItem(key)}
+            onClick={() => removeItem(key, { currency: currency.code, unitPrice: convert(item.price) })}
             className="text-white/20 hover:text-red-400 transition-colors duration-300 flex-shrink-0 p-1"
             aria-label="Remove item"
           >
@@ -131,12 +131,21 @@ function EmptyCart() {
 
 export default function CartPage() {
   const { items, subtotal, clearCart, coupon, couponError, couponLoading, applyCoupon, removeCoupon, discount, total: cartTotal } = useCart()
-  const { format } = useCurrency()
+  const { format, currency } = useCurrency()
   const navigate   = useNavigate()
   const waNumber = useSetting('business.whatsapp', '96812345678').replace(/[^0-9]/g, '')
   const shipping   = 0
   const total      = cartTotal + shipping
   const [couponInput, setCouponInput] = useState('')
+
+  useEffect(() => {
+    if (items.length === 0) return
+    trackViewCart({
+      items: items.map((item) => ({ ...item, price: item.price * currency.rate })),
+      value: total * currency.rate,
+      currency: currency.code,
+    })
+  }, [items, total, currency.code, currency.rate])
 
   const handleApplyCoupon = async (e) => {
     e.preventDefault()

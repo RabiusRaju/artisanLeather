@@ -10,7 +10,7 @@ import { useCurrency } from '../context/CurrencyContext'
 import { useAuth }     from '../context/AuthContext'
 import { useToast }    from '../context/ToastContext'
 import { placeOrder }  from '../services/api'
-import { trackInitiateCheckout, trackWhatsAppClick } from '../lib/tracking'
+import { trackAddPaymentInfo, trackInitiateCheckout, trackWhatsAppClick } from '../lib/tracking'
 import { getUtmParams } from '../lib/utm'
 
 const omanGovernorates = [
@@ -59,7 +59,7 @@ const selectCls = inputCls + ' appearance-none cursor-pointer'
 
 export default function CheckoutPage() {
   const { items, subtotal, clearCart, coupon, discount, total: cartTotal } = useCart()
-  const { format, currency } = useCurrency()
+  const { format, currency, convert } = useCurrency()
   const { user, getLastOrder } = useAuth()
   const { toast } = useToast()
   const navigate   = useNavigate()
@@ -108,10 +108,9 @@ export default function CheckoutPage() {
   useEffect(() => {
     if (items.length === 0) return
     trackInitiateCheckout({
-      value: cartTotal,
-      numItems: items.reduce((sum, i) => sum + i.quantity, 0),
-      contentIds: items.map((i) => i.id),
-      items,
+      value: convert(cartTotal),
+      currency: currency.code,
+      items: items.map((item) => ({ ...item, price: convert(item.price) })),
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -139,6 +138,15 @@ export default function CheckoutPage() {
 
   const handlePlaceOrder = async (e) => {
     e.preventDefault()
+
+    if (!hasPreorder) {
+      trackAddPaymentInfo({
+        paymentType: payment,
+        value: convert(total),
+        currency: currency.code,
+        items: items.map((item) => ({ ...item, price: convert(item.price) })),
+      })
+    }
 
     if (!hasPreorder && payment === 'whatsapp') {
       trackWhatsAppClick('checkout_order', { cart_value: total, item_count: items.length })
@@ -173,10 +181,6 @@ export default function CheckoutPage() {
         utm_source:   getUtmParams().utm_source   || null,
         utm_medium:   getUtmParams().utm_medium   || null,
         utm_campaign: getUtmParams().utm_campaign || null,
-        utm_term:     getUtmParams().utm_term     || null,
-        utm_content:  getUtmParams().utm_content  || null,
-        gclid:        getUtmParams().gclid        || null,
-        fbclid:       getUtmParams().fbclid       || null,
       }
 
       const res = await placeOrder(payload)
@@ -188,6 +192,8 @@ export default function CheckoutPage() {
           form,
           items: [...items],
           total,
+          trackingTotal: convert(total),
+          trackingCurrency: currency.code,
           payment: hasPreorder ? 'pending_confirmation' : payment,
         }
       })
