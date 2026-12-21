@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useSetting } from '../hooks/useSettings'
 import SEO from '../components/SEO'
 import { Link, useNavigate } from 'react-router-dom'
@@ -8,7 +8,7 @@ import { HiTrash, HiShoppingBag, HiArrowLeft, HiTag, HiX } from 'react-icons/hi'
 import { FaWhatsapp } from 'react-icons/fa'
 import { useCart }     from '../context/CartContext'
 import { useCurrency } from '../context/CurrencyContext'
-import { trackViewCart, trackWhatsAppClick } from '../lib/tracking'
+import { createTrackingEventId, trackInitiateCheckout, trackViewCart, trackWhatsAppClick } from '../lib/tracking'
 
 function CartItem({ item }) {
   const { removeItem, updateQty } = useCart()
@@ -137,6 +137,7 @@ export default function CartPage() {
   const shipping   = 0
   const total      = cartTotal + shipping
   const [couponInput, setCouponInput] = useState('')
+  const checkoutNavigationPending = useRef(false)
 
   useEffect(() => {
     if (items.length === 0) return
@@ -156,6 +157,18 @@ export default function CartPage() {
     } catch {
       // error message shown via couponError
     }
+  }
+
+  const handleProceedToCheckout = () => {
+    if (items.length === 0 || checkoutNavigationPending.current) return
+    checkoutNavigationPending.current = true
+    trackInitiateCheckout({
+      eventId: createTrackingEventId('checkout'),
+      value: total * currency.rate,
+      currency: currency.code,
+      items: items.map((item) => ({ ...item, price: item.price * currency.rate })),
+    })
+    navigate('/checkout')
   }
 
   // WhatsApp order message
@@ -307,7 +320,7 @@ export default function CartPage() {
 
                 {/* Checkout CTA */}
                 <button
-                  onClick={() => navigate('/checkout')}
+                  onClick={handleProceedToCheckout}
                   className="w-full py-4 bg-gold text-dark text-[10px] tracking-[0.35em] uppercase font-bold hover:bg-gold-300 active:scale-[0.99] transition-all duration-300 mb-3"
                 >
                   Proceed to Checkout
