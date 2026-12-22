@@ -3,6 +3,8 @@ const DEFAULT_CURRENCY = 'OMR'
 const pendingGoogleEvents = []
 const pendingMetaEvents = []
 const recentEvents = new Map()
+const checkoutAttemptIds = new Set()
+let eventSequence = 0
 const NAMED_PAGES = [
   { match: (path) => path === '/', key: 'homepage' },
   { match: (path) => path === '/blog', key: 'journal' },
@@ -22,13 +24,14 @@ function normalizeCurrency(currency) {
   return /^[A-Z]{3}$/.test(code) ? code : DEFAULT_CURRENCY
 }
 
-function normalizedItem(item, quantity = item?.quantity || 1) {
+function normalizedItem(item, quantity = item?.quantity ?? 1) {
+  const numericQuantity = Number(quantity)
   return {
     item_id: String(item?.id ?? item?.product_id ?? ''),
     item_name: item?.name ?? item?.product_name ?? '',
     item_category: item?.category?.name ?? item?.category ?? '',
     price: Number.parseFloat(item?.price ?? item?.unit_price ?? 0) || 0,
-    quantity: Number(quantity) || 1,
+    quantity: Number.isFinite(numericQuantity) && numericQuantity > 0 ? numericQuantity : 0,
   }
 }
 
@@ -38,6 +41,13 @@ export function ecommerceItems(items = []) {
 
 function metaContents(items) {
   return items.map((item) => ({ id: item.item_id, quantity: item.quantity, item_price: item.price }))
+}
+
+export function createTrackingEventId(prefix = 'event') {
+  const randomId = globalThis.crypto?.randomUUID?.()
+  if (randomId) return `${prefix}-${randomId}`
+  eventSequence += 1
+  return `${prefix}-${Date.now()}-${eventSequence}`
 }
 
 function isRecent(key, duration = 1000) {
@@ -126,10 +136,14 @@ export function trackViewContent(product, currency = DEFAULT_CURRENCY, converted
 }
 
 export function trackAddToCart(item, currency = DEFAULT_CURRENCY, convertedUnitPrice) {
+  if (!hasAnalyticsConsent()) return false
+  const quantity = Number(item?.quantity ?? 1)
+  if ((item?.id ?? item?.product_id) == null || !Number.isFinite(quantity) || quantity <= 0) return false
   const normalized = normalizedItem(item)
   const code = normalizeCurrency(currency)
   const trackedItem = { ...normalized, price: Number.parseFloat(convertedUnitPrice ?? normalized.price) || 0 }
   const value = trackedItem.price * trackedItem.quantity
+  const eventId = createTrackingEventId('add-to-cart')
   sendMeta('track', 'AddToCart', {
     content_name: trackedItem.item_name,
     content_category: trackedItem.item_category,
@@ -138,8 +152,9 @@ export function trackAddToCart(item, currency = DEFAULT_CURRENCY, convertedUnitP
     content_type: 'product',
     value,
     currency: code,
-  })
+  }, { eventID: eventId })
   sendGoogle('add_to_cart', { currency: code, value, items: [trackedItem] })
+  return true
 }
 
 export function trackRemoveFromCart(item, currency = DEFAULT_CURRENCY, convertedUnitPrice) {
@@ -187,9 +202,13 @@ export function trackAddToWishlist(product, currency = DEFAULT_CURRENCY, convert
   sendGoogle('add_to_wishlist', { currency: code, value: trackedItem.price, items: [trackedItem] })
 }
 
-export function trackInitiateCheckout({ value, items = [], currency = DEFAULT_CURRENCY }) {
+export function trackInitiateCheckout({ value, items = [], currency = DEFAULT_CURRENCY, eventId }) {
+  if (!hasAnalyticsConsent()) return false
   const normalized = items.map((item) => normalizedItem(item))
-  if (!normalized.length || isRecent(`begin_checkout:${normalized.map((item) => `${item.item_id}:${item.quantity}`).join(',')}`)) return
+  if (!normalized.length || normalized.some((item) => !item.item_id || item.quantity <= 0)) return false
+  const attemptId = eventId || createTrackingEventId('checkout')
+  if (checkoutAttemptIds.has(attemptId)) return false
+  checkoutAttemptIds.add(attemptId)
   const code = normalizeCurrency(currency)
   const numericValue = Number.parseFloat(value) || 0
   sendMeta('track', 'InitiateCheckout', {
@@ -199,8 +218,9 @@ export function trackInitiateCheckout({ value, items = [], currency = DEFAULT_CU
     content_ids: normalized.map((item) => item.item_id),
     contents: metaContents(normalized),
     content_type: 'product',
-  })
+  }, { eventID: attemptId })
   sendGoogle('begin_checkout', { currency: code, value: numericValue, items: normalized })
+  return true
 }
 
 export function trackAddPaymentInfo({ paymentType, value, items = [], currency = DEFAULT_CURRENCY }) {

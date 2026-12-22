@@ -10,7 +10,7 @@ import { useCurrency } from '../context/CurrencyContext'
 import { useAuth }     from '../context/AuthContext'
 import { useToast }    from '../context/ToastContext'
 import { placeOrder }  from '../services/api'
-import { trackAddPaymentInfo, trackInitiateCheckout, trackWhatsAppClick } from '../lib/tracking'
+import { trackAddPaymentInfo, trackWhatsAppClick } from '../lib/tracking'
 import { getUtmParams } from '../lib/utm'
 
 const omanGovernorates = [
@@ -103,17 +103,6 @@ export default function CheckoutPage() {
     }).catch(() => {})
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user])
-
-  // Fire once when the customer reaches checkout with items in the cart
-  useEffect(() => {
-    if (items.length === 0) return
-    trackInitiateCheckout({
-      value: convert(cartTotal),
-      currency: currency.code,
-      items: items.map((item) => ({ ...item, price: convert(item.price) })),
-    })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
 
   // If cart is empty, redirect back
   if (items.length === 0) {

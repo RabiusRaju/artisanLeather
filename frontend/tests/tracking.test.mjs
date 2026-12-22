@@ -4,6 +4,7 @@ import {
   clearTrackingQueues,
   flushTrackingQueues,
   trackAddToCart,
+  trackInitiateCheckout,
   trackPageView,
   trackPreorderRequest,
   trackProductEnquiry,
@@ -46,6 +47,16 @@ test('does not send or queue analytics without consent', () => {
   assert.equal(metaCalls.length, 0)
 })
 
+test('tracks a new action after consent changes from declined to accepted', () => {
+  const { googleCalls, metaCalls } = installWindow({ consent: false })
+  const item = { id: 5, name: 'Wallet', price: 20, quantity: 1 }
+  assert.equal(trackAddToCart(item), false)
+  window.localStorage.setItem('al_cookie_consent', 'accepted')
+  assert.equal(trackAddToCart(item), true)
+  assert.equal(googleCalls.filter((call) => call[1] === 'add_to_cart').length, 1)
+  assert.equal(metaCalls.filter((call) => call[1] === 'AddToCart').length, 1)
+})
+
 test('queues early events and flushes them after integrations initialize', () => {
   installWindow({ ready: false })
   trackAddToCart({ id: 5, name: 'Wallet', price: 20, quantity: 2 })
@@ -69,6 +80,46 @@ test('uses the selected ISO currency and converted value', () => {
   assert.equal(googleCalls[0][2].value, 500)
   assert.equal(metaCalls[0][2].currency, 'AED')
   assert.equal(metaCalls[0][2].value, 500)
+  assert.match(metaCalls[0][3].eventID, /^add-to-cart-/)
+})
+
+test('rejects failed add-to-cart inputs without dispatching events', () => {
+  const { googleCalls, metaCalls } = installWindow()
+  assert.equal(trackAddToCart({ id: null, name: 'Invalid', price: 20, quantity: 1 }), false)
+  assert.equal(trackAddToCart({ id: 5, name: 'Invalid', price: 20, quantity: 0 }), false)
+  assert.equal(googleCalls.length, 0)
+  assert.equal(metaCalls.length, 0)
+})
+
+test('tracks legitimate repeated cart additions with unique event IDs', () => {
+  const { googleCalls, metaCalls } = installWindow()
+  const item = { id: 5, name: 'Wallet', price: 20, quantity: 1 }
+  assert.equal(trackAddToCart(item), true)
+  assert.equal(trackAddToCart(item), true)
+  assert.equal(googleCalls.filter((call) => call[1] === 'add_to_cart').length, 2)
+  assert.equal(metaCalls.filter((call) => call[1] === 'AddToCart').length, 2)
+  assert.notEqual(metaCalls[0][3].eventID, metaCalls[1][3].eventID)
+})
+
+test('tracks one checkout attempt and permits a new legitimate attempt', () => {
+  const { googleCalls, metaCalls } = installWindow()
+  const checkout = { value: 40, currency: 'OMR', items: [{ id: 5, name: 'Wallet', price: 20, quantity: 2 }] }
+
+  assert.equal(trackInitiateCheckout({ ...checkout, eventId: 'checkout-attempt-1' }), true)
+  assert.equal(trackInitiateCheckout({ ...checkout, eventId: 'checkout-attempt-1' }), false)
+  assert.equal(trackInitiateCheckout({ ...checkout, eventId: 'checkout-attempt-2' }), true)
+  assert.equal(googleCalls.filter((call) => call[1] === 'begin_checkout').length, 2)
+  assert.equal(metaCalls.filter((call) => call[1] === 'InitiateCheckout').length, 2)
+  assert.equal(metaCalls[0][3].eventID, 'checkout-attempt-1')
+  assert.equal(metaCalls[0][2].num_items, 2)
+})
+
+test('does not track checkout for an empty or invalid cart', () => {
+  const { googleCalls, metaCalls } = installWindow()
+  assert.equal(trackInitiateCheckout({ value: 0, items: [], eventId: 'empty' }), false)
+  assert.equal(trackInitiateCheckout({ value: 20, items: [{ id: 5, quantity: 0 }], eventId: 'invalid' }), false)
+  assert.equal(googleCalls.length, 0)
+  assert.equal(metaCalls.length, 0)
 })
 
 test('deduplicates page views caused by immediate remounts', () => {
