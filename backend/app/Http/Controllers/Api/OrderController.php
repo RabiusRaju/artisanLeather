@@ -50,7 +50,12 @@ class OrderController extends Controller
                 'required_with:meta_tracking', 'url:https', 'max:2048',
                 function (string $attribute, mixed $value, \Closure $fail): void {
                     $host = mb_strtolower((string) parse_url((string) $value, PHP_URL_HOST));
-                    if (! in_array($host, ['artisanleatherom.com', 'www.artisanleatherom.com', 'staging.artisanleatherom.com'], true)) {
+                    $allowed = match (config('app.env')) {
+                        'production' => ['artisanleatherom.com', 'www.artisanleatherom.com'],
+                        'staging' => ['staging.artisanleatherom.com'],
+                        default => ['artisanleatherom.com', 'www.artisanleatherom.com', 'staging.artisanleatherom.com'],
+                    };
+                    if (! in_array($host, $allowed, true)) {
                         $fail('The event source URL must be an Artisan Leather storefront URL.');
                     }
                 },
@@ -62,6 +67,7 @@ class OrderController extends Controller
         $metaRequestContext = [
             'client_ip_address' => $request->ip(),
             'client_user_agent' => $request->userAgent(),
+            'test_event' => $metaConversions->isControlledTestSession($request->header('X-Meta-Test-Session')),
         ];
 
         return DB::transaction(function () use ($validated, $metaConversions, $metaRequestContext) {
@@ -210,6 +216,7 @@ class OrderController extends Controller
                             'fbc' => $tracking['fbc'] ?? null,
                             'email' => $order->email,
                             'phone' => $order->phone,
+                            'test_event' => $metaRequestContext['test_event'],
                             'custom_data' => [
                                 'order_id' => $order->order_number,
                                 'currency' => $order->currency_code,

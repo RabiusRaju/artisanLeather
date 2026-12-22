@@ -27,8 +27,17 @@ export const fetchProducts    = (params = {})  => api.get('/products',         {
 export const fetchProduct     = (identifier)   => api.get(`/products/${identifier}`)
 export const fetchCategories  = ()             => api.get('/categories')
 export const fetchCurrencies  = ()             => api.get('/currencies')
-export const placeOrder       = (data)         => api.post('/orders', data)
-export const sendMetaConversion = (data) => api.post('/tracking/meta', data, { timeout: 5000 })
+export function metaTestSessionHeaders() {
+  if (typeof window === 'undefined') return {}
+  const token = window.sessionStorage?.getItem('al_meta_test_session')
+  return token ? { 'X-Meta-Test-Session': token } : {}
+}
+
+export const placeOrder       = (data)         => api.post('/orders', data, { headers: metaTestSessionHeaders() })
+export const sendMetaConversion = (data) => api.post('/tracking/meta', data, {
+  timeout: 5000,
+  headers: metaTestSessionHeaders(),
+})
 export const fetchBrands    = ()            => api.get('/brands')
 export const trackOrder     = (orderNumber) => api.get(`/track/${orderNumber}`)
 export const fetchPosts     = (params = {}) => api.get('/posts', { params })
