@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next'
 import { FaWhatsapp } from 'react-icons/fa'
 import { trackOrder } from '../services/api'
 import { trackWhatsAppClick } from '../lib/tracking'
+import { DEFAULT_WHATSAPP_NUMBER, normalizePhoneNumber } from '../lib/contact'
 
 const STATUS_COLORS = {
   pending:    'text-yellow-400',
@@ -31,7 +32,7 @@ export default function TrackOrderPage() {
   const isAr = i18n.language === 'ar'
 
   const [orderNum, setOrderNum] = useState('')
-  const waNumber = useSetting('business.whatsapp', '96812345678').replace(/[^0-9]/g, '')
+  const waNumber = normalizePhoneNumber(useSetting('business.whatsapp', DEFAULT_WHATSAPP_NUMBER))
   const [loading,  setLoading]  = useState(false)
   const [result,   setResult]   = useState(null)
   const [error,    setError]    = useState('')

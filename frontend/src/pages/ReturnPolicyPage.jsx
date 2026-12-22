@@ -4,6 +4,7 @@ import { useLegalPage } from '../hooks/useLegalPage'
 import { motion } from 'framer-motion'
 import SEO from '../components/SEO'
 import LegalText from '../components/LegalText'
+import { DEFAULT_WHATSAPP_NUMBER, normalizePhoneNumber } from '../lib/contact'
 
 function Section({ title, children }) {
   return (
@@ -18,7 +19,7 @@ function Section({ title, children }) {
 
 export default function ReturnPolicyPage() {
   const email   = useSetting('business.email', '')
-  const waNumber = useSetting('business.whatsapp', '').replace(/[^0-9]/g, '')
+  const waNumber = normalizePhoneNumber(useSetting('business.whatsapp', DEFAULT_WHATSAPP_NUMBER))
   const { title, lastUpdated, sections, loading } = useLegalPage('returns')
 
   return (

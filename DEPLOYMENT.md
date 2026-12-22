@@ -98,3 +98,37 @@ Go to **GitHub repo → Settings → Secrets and variables → Actions → New r
   `php artisan queue:work` in `/var/www/artisanleather/backend` — ask if you want help with this.
 - To set up the Laravel scheduler (if any scheduled tasks are added later), add a cron entry:
   `* * * * * cd /var/www/artisanleather/backend && php artisan schedule:run >> /dev/null 2>&1`
+
+## Meta Conversions API
+
+Meta CAPI is disabled by default. Configure secrets only in the server-side Laravel `.env`; never
+place the access token in Git, GitHub build variables, or the Vite frontend environment.
+
+```env
+META_CAPI_ENABLED=false
+META_PIXEL_ID=1391039476332850
+META_CAPI_ACCESS_TOKEN=
+META_CAPI_TEST_EVENT_CODE=
+META_GRAPH_API_VERSION=v27.0
+```
+
+Safe staging validation order:
+
+1. Deploy the backend migration while `META_CAPI_ENABLED=false`.
+2. Add the staging-only token and Meta Test Events code to the staging backend `.env`.
+3. Run `php artisan config:cache` and confirm the staging queue connection is operational.
+4. Set `META_CAPI_ENABLED=true` on staging only and exercise consented PageView, ViewContent,
+   AddToCart, AddToWishlist, InitiateCheckout, AddPaymentInfo, Contact, and SubmitOrder flows.
+5. Confirm matching browser `eventID` and server `event_id` values in Meta Test Events, catalog
+   product IDs matching database product IDs, and one processed event per ID.
+6. Return staging to `META_CAPI_ENABLED=false` when testing is complete if continuous staging
+   delivery is not required.
+
+The queue worker processes CAPI delivery with bounded retries. Failed delivery never blocks the
+storefront, cart, checkout, or order creation. Stored delivery payloads are encrypted by Laravel;
+email and phone are normalized and SHA-256 hashed before storage, and failure details are redacted.
+
+`Purchase` is supported by the internal CAPI service but is intentionally not connected to the
+current order lifecycle. The customer order table has no verified paid/settled state, so order
+submission must not be reported as revenue. Enable server-side Purchase only after a separately
+approved, idempotent confirmed-revenue signal exists for every payment method.

@@ -9,6 +9,7 @@ import { FaWhatsapp } from 'react-icons/fa'
 import { useCart }     from '../context/CartContext'
 import { useCurrency } from '../context/CurrencyContext'
 import { createTrackingEventId, trackInitiateCheckout, trackViewCart, trackWhatsAppClick } from '../lib/tracking'
+import { DEFAULT_WHATSAPP_NUMBER, normalizePhoneNumber } from '../lib/contact'
 
 function CartItem({ item }) {
   const { removeItem, updateQty } = useCart()
@@ -133,7 +134,7 @@ export default function CartPage() {
   const { items, subtotal, clearCart, coupon, couponError, couponLoading, applyCoupon, removeCoupon, discount, total: cartTotal } = useCart()
   const { format, currency } = useCurrency()
   const navigate   = useNavigate()
-  const waNumber = useSetting('business.whatsapp', '96812345678').replace(/[^0-9]/g, '')
+  const waNumber = normalizePhoneNumber(useSetting('business.whatsapp', DEFAULT_WHATSAPP_NUMBER))
   const shipping   = 0
   const total      = cartTotal + shipping
   const [couponInput, setCouponInput] = useState('')

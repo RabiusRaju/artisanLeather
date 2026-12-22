@@ -10,6 +10,7 @@ import { FaWhatsapp } from 'react-icons/fa'
 import { HiChevronDown, HiArrowLeft, HiCheckCircle, HiHeart, HiPlay, HiStar } from 'react-icons/hi'
 import { useProduct }   from '../hooks/useProduct'
 import { useProducts }  from '../hooks/useProducts'
+import { DEFAULT_WHATSAPP_NUMBER, normalizePhoneNumber } from '../lib/contact'
 import { useCart }      from '../context/CartContext'
 import { useCurrency }  from '../context/CurrencyContext'
 import { useWishlist }  from '../context/WishlistContext'
@@ -441,7 +442,7 @@ export default function ProductPage() {
   const { format, currency, convert } = useCurrency()
   const { t, i18n }   = useTranslation()
   const isAr           = i18n.language === 'ar'
-  const waNumber = useSetting('business.whatsapp', '96812345678').replace(/[^0-9]/g, '')
+  const waNumber = normalizePhoneNumber(useSetting('business.whatsapp', DEFAULT_WHATSAPP_NUMBER))
   const returnPolicy = useSetting('orders.return_policy', 'Eligible ready-to-ship items may be returned within 7 days of delivery if unused and in their original condition and packaging.')
   const { toggle: toggleWishlistItem, isInWishlist } = useWishlist()
   const [wishlistBusy, setWishlistBusy] = useState(false)
@@ -602,6 +603,13 @@ export default function ProductPage() {
     name: 'Artisan Leather',
     url: 'https://artisanleatherom.com',
     logo: 'https://artisanleatherom.com/logo.png',
+    telephone: `+${waNumber}`,
+    contactPoint: {
+      '@type': 'ContactPoint',
+      telephone: `+${waNumber}`,
+      contactType: 'customer service',
+      availableLanguage: ['English', 'Arabic'],
+    },
   }
 
   return (

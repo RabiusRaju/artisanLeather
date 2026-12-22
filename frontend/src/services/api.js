@@ -1,7 +1,7 @@
 import axios from 'axios'
 
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api/v1',
+  baseURL: import.meta.env?.VITE_API_BASE_URL || 'http://localhost:8000/api/v1',
   headers: { 'Accept': 'application/json' },
 })
 
@@ -28,6 +28,7 @@ export const fetchProduct     = (identifier)   => api.get(`/products/${identifie
 export const fetchCategories  = ()             => api.get('/categories')
 export const fetchCurrencies  = ()             => api.get('/currencies')
 export const placeOrder       = (data)         => api.post('/orders', data)
+export const sendMetaConversion = (data) => api.post('/tracking/meta', data, { timeout: 5000 })
 export const fetchBrands    = ()            => api.get('/brands')
 export const trackOrder     = (orderNumber) => api.get(`/track/${orderNumber}`)
 export const fetchPosts     = (params = {}) => api.get('/posts', { params })

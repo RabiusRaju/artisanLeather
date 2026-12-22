@@ -8,6 +8,7 @@ import Stats from '../components/Stats'
 import BestSellers from '../components/BestSellers'
 import Testimonials from '../components/Testimonials'
 import { useSettings } from '../hooks/useSettings'
+import { DEFAULT_BUSINESS_PHONE, DEFAULT_WHATSAPP_NUMBER, normalizePhoneNumber } from '../lib/contact'
 
 const websiteSchema = {
   '@context': 'https://schema.org',
@@ -16,20 +17,27 @@ const websiteSchema = {
   url: 'https://artisanleatherom.com',
 }
 
-const organizationSchema = {
-  '@context': 'https://schema.org',
-  '@type': 'Organization',
-  name: 'Artisan Leather',
-  url: 'https://artisanleatherom.com',
-  logo: 'https://artisanleatherom.com/logo.png',
-  description: 'Premium handcrafted leather goods — wallets, bags, belts and accessories. Made by artisans in Muscat, Oman.',
-  address: { '@type': 'PostalAddress', addressLocality: 'Muscat', addressCountry: 'OM' },
-  contactPoint: { '@type': 'ContactPoint', contactType: 'customer service', availableLanguage: ['English', 'Arabic'] },
-  sameAs: ['https://www.instagram.com/artisanleather', 'https://www.facebook.com/artisanleather'],
-}
-
 export default function Home() {
   const s = useSettings()
+  const phone = s['business.phone'] || DEFAULT_BUSINESS_PHONE
+  const whatsapp = normalizePhoneNumber(s['business.whatsapp'] || DEFAULT_WHATSAPP_NUMBER)
+  const organizationSchema = {
+    '@context': 'https://schema.org',
+    '@type': 'Organization',
+    name: 'Artisan Leather',
+    url: 'https://artisanleatherom.com',
+    logo: 'https://artisanleatherom.com/logo.png',
+    description: 'Premium handcrafted leather goods — wallets, bags, belts and accessories from a brand based in Muscat, Oman.',
+    telephone: phone,
+    address: { '@type': 'PostalAddress', addressLocality: 'Muscat', addressCountry: 'OM' },
+    contactPoint: {
+      '@type': 'ContactPoint',
+      telephone: `+${whatsapp}`,
+      contactType: 'customer service',
+      availableLanguage: ['English', 'Arabic'],
+    },
+    sameAs: ['https://www.instagram.com/artisanleather', 'https://www.facebook.com/artisanleather'],
+  }
 
   return (
     <main>

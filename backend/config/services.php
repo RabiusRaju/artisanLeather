@@ -53,4 +53,12 @@ return [
         'search_console_site_url' => env('SEARCH_CONSOLE_SITE_URL'),
     ],
 
+    'meta_capi' => [
+        'enabled' => env('META_CAPI_ENABLED', false),
+        'pixel_id' => env('META_PIXEL_ID', '1391039476332850'),
+        'access_token' => env('META_CAPI_ACCESS_TOKEN'),
+        'test_event_code' => env('META_CAPI_TEST_EVENT_CODE'),
+        'graph_api_version' => env('META_GRAPH_API_VERSION', 'v27.0'),
+    ],
+
 ];
