@@ -19,6 +19,7 @@ class MetaConversionController extends Controller
             'fbp' => $validated['fbp'] ?? null,
             'fbc' => $validated['fbc'] ?? null,
             'custom_data' => $validated['custom_data'] ?? null,
+            'test_event' => $service->isControlledTestSession($request->header('X-Meta-Test-Session')),
         ]);
 
         return response()->json([

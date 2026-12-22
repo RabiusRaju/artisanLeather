@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Jobs\SendMetaConversionEventJob;
 use App\Models\MetaConversionEvent;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Arr;
 use Illuminate\Validation\ValidationException;
 
@@ -23,7 +24,7 @@ class MetaConversionsService
 
     public function queue(string $eventName, string $eventId, array $context): ?MetaConversionEvent
     {
-        if (! config('services.meta_capi.enabled')) {
+        if (! $this->isConfigured()) {
             return null;
         }
 
@@ -31,13 +32,15 @@ class MetaConversionsService
             throw ValidationException::withMessages(['event_name' => 'Unsupported Meta conversion event.']);
         }
 
-        $event = MetaConversionEvent::firstOrCreate(
-            ['event_id' => $eventId],
-            [
+        try {
+            $event = MetaConversionEvent::create([
+                'event_id' => $eventId,
                 'event_name' => $eventName,
                 'payload' => $this->payload($eventName, $eventId, $context),
-            ],
-        );
+            ]);
+        } catch (UniqueConstraintViolationException) {
+            $event = MetaConversionEvent::where('event_id', $eventId)->firstOrFail();
+        }
 
         if (! $event->wasRecentlyCreated) {
             if ($event->event_name !== $eventName) {
@@ -52,6 +55,25 @@ class MetaConversionsService
         SendMetaConversionEventJob::dispatch($event->id);
 
         return $event;
+    }
+
+    public function isControlledTestSession(?string $providedToken): bool
+    {
+        $expectedToken = (string) config('services.meta_capi.test_session_token');
+
+        return config('app.env') !== 'production'
+            && $providedToken !== null
+            && $providedToken !== ''
+            && $expectedToken !== ''
+            && filled(config('services.meta_capi.test_event_code'))
+            && hash_equals($expectedToken, $providedToken);
+    }
+
+    private function isConfigured(): bool
+    {
+        return (bool) config('services.meta_capi.enabled')
+            && filled(config('services.meta_capi.pixel_id'))
+            && filled(config('services.meta_capi.access_token'));
     }
 
     private function payload(string $eventName, string $eventId, array $context): array
@@ -73,6 +95,7 @@ class MetaConversionsService
             'event_source_url' => Arr::get($context, 'event_source_url'),
             'user_data' => $userData,
             'custom_data' => Arr::get($context, 'custom_data'),
+            '_test_event' => (bool) Arr::get($context, 'test_event', false),
         ], fn ($value) => $value !== null && $value !== []);
     }
 

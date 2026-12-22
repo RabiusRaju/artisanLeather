@@ -8,6 +8,7 @@ import {
   trackPageView,
   trackPurchase,
 } from '../src/lib/tracking.js'
+import { metaTestSessionHeaders } from '../src/services/api.js'
 
 function createStorage(initial = {}) {
   const values = new Map(Object.entries(initial))
@@ -24,6 +25,7 @@ function installWindow({ consent = true, ready = true } = {}) {
   global.window = {
     location: { href: 'https://artisanleatherom.com/product/example' },
     localStorage: createStorage(consent ? { al_cookie_consent: 'accepted' } : {}),
+    sessionStorage: createStorage(),
   }
   if (ready) {
     window.gtag = (...args) => googleCalls.push(args)
@@ -42,6 +44,14 @@ test('does not send or queue analytics without consent', () => {
   trackAddToCart({ id: 5, name: 'Wallet', price: 20, quantity: 1 })
   assert.equal(googleCalls.length, 0)
   assert.equal(metaCalls.length, 0)
+})
+
+test('adds a Meta test-session header only when entered for the current browser tab', () => {
+  installWindow()
+  assert.deepEqual(metaTestSessionHeaders(), {})
+
+  window.sessionStorage.setItem('al_meta_test_session', 'temporary-staging-token')
+  assert.deepEqual(metaTestSessionHeaders(), { 'X-Meta-Test-Session': 'temporary-staging-token' })
 })
 
 test('tracks a new action after consent changes from declined to accepted', () => {

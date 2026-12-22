@@ -109,6 +109,7 @@ META_CAPI_ENABLED=false
 META_PIXEL_ID=1391039476332850
 META_CAPI_ACCESS_TOKEN=
 META_CAPI_TEST_EVENT_CODE=
+META_CAPI_TEST_SESSION_TOKEN=
 META_GRAPH_API_VERSION=v27.0
 ```
 
@@ -116,13 +117,24 @@ Safe staging validation order:
 
 1. Deploy the backend migration while `META_CAPI_ENABLED=false`.
 2. Add the staging-only token and Meta Test Events code to the staging backend `.env`.
-3. Run `php artisan config:cache` and confirm the staging queue connection is operational.
+3. Generate a staging-only test-session token, store it only in the staging backend `.env`, run
+   `php artisan config:cache`, and confirm the staging queue connection is operational. Never
+   configure `META_CAPI_TEST_EVENT_CODE` or `META_CAPI_TEST_SESSION_TOKEN` in production.
 4. Set `META_CAPI_ENABLED=true` on staging only and exercise consented PageView, ViewContent,
    AddToCart, AddToWishlist, InitiateCheckout, AddPaymentInfo, Contact, and SubmitOrder flows.
 5. Confirm matching browser `eventID` and server `event_id` values in Meta Test Events, catalog
    product IDs matching database product IDs, and one processed event per ID.
 6. Return staging to `META_CAPI_ENABLED=false` when testing is complete if continuous staging
    delivery is not required.
+
+For a controlled staging browser session, set the matching token temporarily in that tab only:
+
+```js
+sessionStorage.setItem('al_meta_test_session', 'staging-token-entered-manually')
+```
+
+Close the tab or remove the value after validation. The token is sent only as the
+`X-Meta-Test-Session` request header and is never built into frontend assets.
 
 The queue worker processes CAPI delivery with bounded retries. Failed delivery never blocks the
 storefront, cart, checkout, or order creation. Stored delivery payloads are encrypted by Laravel;
