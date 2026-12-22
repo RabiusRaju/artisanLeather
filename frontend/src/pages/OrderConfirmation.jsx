@@ -7,6 +7,7 @@ import { HiCheckCircle } from 'react-icons/hi'
 import { FaWhatsapp, FaInstagram } from 'react-icons/fa'
 import { useCurrency } from '../context/CurrencyContext'
 import { trackOrderSubmitted, trackPreorderRequest, trackWhatsAppClick } from '../lib/tracking'
+import { DEFAULT_WHATSAPP_NUMBER, normalizePhoneNumber } from '../lib/contact'
 
 const paymentLabels = {
   cod:       'Cash on Delivery',
@@ -18,7 +19,7 @@ const paymentLabels = {
 export default function OrderConfirmation() {
   const { state }  = useLocation()
   const { format } = useCurrency()
-  const waNumber = useSetting('business.whatsapp', '96812345678').replace(/[^0-9]/g, '')
+  const waNumber = normalizePhoneNumber(useSetting('business.whatsapp', DEFAULT_WHATSAPP_NUMBER))
 
   // Fire once per order — guards against double-counting on refresh/back-nav
   useEffect(() => {

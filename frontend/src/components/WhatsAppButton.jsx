@@ -2,11 +2,12 @@ import { motion } from 'framer-motion'
 import { FaWhatsapp } from 'react-icons/fa'
 import { useSetting } from '../hooks/useSettings'
 import { trackWhatsAppClick } from '../lib/tracking'
+import { DEFAULT_WHATSAPP_NUMBER, normalizePhoneNumber } from '../lib/contact'
 
 export default function WhatsAppButton() {
-  const whatsapp = useSetting('business.whatsapp', '96812345678')
+  const whatsapp = useSetting('business.whatsapp', DEFAULT_WHATSAPP_NUMBER)
   const message  = useSetting('orders.whatsapp_message', "Hello Artisan Leather, I'm interested in your products.")
-  const href = `https://wa.me/${whatsapp.replace(/[^0-9]/g, '')}?text=${encodeURIComponent(message)}`
+  const href = `https://wa.me/${normalizePhoneNumber(whatsapp)}?text=${encodeURIComponent(message)}`
 
   return (
     <motion.a

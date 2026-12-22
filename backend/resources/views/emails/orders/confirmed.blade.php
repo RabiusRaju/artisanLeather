@@ -1,5 +1,8 @@
 <x-mail::message>
-@php($isPreorderRequest = $order->payment_method === 'pending_confirmation' || $order->items->contains('is_preorder', true))
+@php
+    $isPreorderRequest = $order->payment_method === 'pending_confirmation' || $order->items->contains('is_preorder', true);
+    $whatsappNumber = preg_replace('/\D+/', '', \App\Models\Setting::get('business.whatsapp', '96877057472'));
+@endphp
 
 # {{ $isPreorderRequest ? 'Request Received' : 'Thank You' }}, {{ $order->first_name }}!
 
@@ -41,7 +44,7 @@ Your order **{{ $order->order_number }}** has been received and is being prepare
 > **Bank Transfer Reminder:** Please transfer OMR {{ number_format($order->total_omr, 3) }} to complete your order.
 @endif
 
-<x-mail::button :url="'https://wa.me/96812345678?text=Hello, I placed order ' . $order->order_number">
+<x-mail::button :url="'https://wa.me/' . $whatsappNumber . '?text=' . rawurlencode('Hello, I placed order ' . $order->order_number)">
 Track on WhatsApp
 </x-mail::button>
 

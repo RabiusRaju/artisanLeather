@@ -8,6 +8,7 @@ import SEO from '../components/SEO'
 import { useFaqs } from '../hooks/useFaqs'
 import { trackLead, trackWhatsAppClick } from '../lib/tracking'
 import axios from 'axios'
+import { DEFAULT_WHATSAPP_NUMBER, normalizePhoneNumber } from '../lib/contact'
 
 // ── Sub-components ─────────────────────────────────────────────────────────
 function FAQItem({ item, index }) {
@@ -55,7 +56,7 @@ function FAQItem({ item, index }) {
 // ── Contact form with success state ───────────────────────────────────────
 function ContactForm() {
   const { t } = useTranslation()
-  const waNumber = useSetting('business.whatsapp', '96812345678').replace(/[^0-9]/g, '')
+  const waNumber = normalizePhoneNumber(useSetting('business.whatsapp', DEFAULT_WHATSAPP_NUMBER))
   const [form, setForm]       = useState({ name: '', email: '', phone: '', subject: '', message: '' })
   const [submitted, setSubmitted] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -224,7 +225,7 @@ function ContactForm() {
 // ── Page ───────────────────────────────────────────────────────────────────
 export default function Contact() {
   const { t } = useTranslation()
-  const waNumber  = useSetting('business.whatsapp', '96812345678').replace(/[^0-9]/g, '')
+  const waNumber  = normalizePhoneNumber(useSetting('business.whatsapp', DEFAULT_WHATSAPP_NUMBER))
   const instagram = useSetting('social.instagram', '')
   const facebook  = useSetting('social.facebook', '')
   const email     = useSetting('business.email', 'info@artisanleatherom.com')

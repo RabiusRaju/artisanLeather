@@ -266,6 +266,7 @@
     </style>
 </head>
 <body>
+    @php($businessPhone = \App\Models\Setting::get('business.phone', '+968 77057472'))
 
     <!-- Print / Close actions (hidden on print) -->
     <div class="print-actions">
@@ -282,7 +283,7 @@
                 <div class="brand-tagline">Muscat · Sultanate of Oman</div>
                 <div class="brand-contact">
                     artisanleatherom.com<br>
-                    +968 1234 5678<br>
+                    {{ $businessPhone }}<br>
                     orders@artisanleatherom.com
                 </div>
             </div>
@@ -412,7 +413,7 @@
             <div class="footer-right">
                 <div class="footer-brand">Artisan Leather</div>
                 artisanleatherom.com<br>
-                +968 1234 5678<br>
+                {{ $businessPhone }}<br>
                 orders@artisanleatherom.com
             </div>
         </div>

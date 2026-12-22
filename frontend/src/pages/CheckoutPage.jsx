@@ -10,6 +10,7 @@ import { useCurrency } from '../context/CurrencyContext'
 import { useAuth }     from '../context/AuthContext'
 import { useToast }    from '../context/ToastContext'
 import { placeOrder }  from '../services/api'
+import { DEFAULT_WHATSAPP_NUMBER, normalizePhoneNumber } from '../lib/contact'
 import { trackAddPaymentInfo, trackWhatsAppClick } from '../lib/tracking'
 import { getUtmParams } from '../lib/utm'
 
@@ -63,7 +64,7 @@ export default function CheckoutPage() {
   const { user, getLastOrder } = useAuth()
   const { toast } = useToast()
   const navigate   = useNavigate()
-  const waNumber = useSetting('business.whatsapp', '96812345678').replace(/[^0-9]/g, '')
+  const waNumber = normalizePhoneNumber(useSetting('business.whatsapp', DEFAULT_WHATSAPP_NUMBER))
   const total      = cartTotal
   const hasPreorder = items.some((item) => item.is_preorder || item.ctaType === 'pre_order')
 

@@ -3,6 +3,7 @@ import { trackWhatsAppClick } from '../lib/tracking'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { FaInstagram, FaWhatsapp, FaFacebook, FaGoogle } from 'react-icons/fa'
+import { DEFAULT_WHATSAPP_NUMBER, normalizePhoneNumber } from '../lib/contact'
 
 const linkGroups = [
   {
@@ -29,7 +30,7 @@ export default function Footer() {
   const { t, i18n } = useTranslation()
   const isAr = i18n.language?.startsWith('ar')
   const isEn = i18n.language?.startsWith('en')
-  const waNumber  = useSetting('business.whatsapp', '96812345678').replace(/[^0-9]/g, '')
+  const waNumber  = normalizePhoneNumber(useSetting('business.whatsapp', DEFAULT_WHATSAPP_NUMBER))
   const instagram = useSetting('social.instagram', '')
   const facebook  = useSetting('social.facebook', '')
   const email     = useSetting('business.email', 'info@artisanleatherom.com')
