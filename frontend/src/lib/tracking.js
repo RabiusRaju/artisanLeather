@@ -312,8 +312,8 @@ export function trackOrderSubmitted({ orderId, value, items = [], currency = DEF
   }, { eventID: eventId || `submit-order-${orderId}` })
 }
 
-export function trackPurchase({ orderId, value, items = [], currency = DEFAULT_CURRENCY }) {
-  if (!orderId || typeof window === 'undefined') return false
+export function trackPurchase({ orderId, value, items = [], currency = DEFAULT_CURRENCY, eventId, confirmedRevenue = false }) {
+  if (!confirmedRevenue || !orderId || !eventId || typeof window === 'undefined') return false
   const guardKey = `al_tracked_purchase_${orderId}`
   if (window.localStorage?.getItem(guardKey)) return false
   const normalized = items.map((item) => normalizedItem(item))
@@ -323,7 +323,7 @@ export function trackPurchase({ orderId, value, items = [], currency = DEFAULT_C
   sendMeta('track', 'Purchase', {
     order_id: String(orderId), value: numericValue, currency: code, content_type: 'product',
     content_ids: normalized.map((item) => item.item_id), contents: metaContents(normalized),
-  }, { eventID: `purchase-${orderId}` })
+  }, { eventID: eventId })
   sendGoogle('purchase', { transaction_id: String(orderId), currency: code, value: numericValue, items: normalized })
   return true
 }

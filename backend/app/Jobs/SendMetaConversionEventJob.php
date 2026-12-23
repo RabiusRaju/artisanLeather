@@ -3,11 +3,13 @@
 namespace App\Jobs;
 
 use App\Models\MetaConversionEvent;
+use App\Services\MetaCapiConfiguration;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use RuntimeException;
 use Throwable;
 
@@ -16,6 +18,10 @@ class SendMetaConversionEventJob implements ShouldQueue
     use Queueable;
 
     public int $tries = 3;
+
+    public int $timeout = 30;
+
+    public bool $failOnTimeout = true;
 
     public function __construct(public int $conversionEventId) {}
 
@@ -26,9 +32,9 @@ class SendMetaConversionEventJob implements ShouldQueue
 
     public function handle(): void
     {
-        if (! config('services.meta_capi.enabled')
-            || blank(config('services.meta_capi.pixel_id'))
-            || blank(config('services.meta_capi.access_token'))) {
+        $configuration = app(MetaCapiConfiguration::class);
+
+        if (! $configuration->deliveryEnabled()) {
             return;
         }
 
@@ -57,6 +63,12 @@ class SendMetaConversionEventJob implements ShouldQueue
 
         $event = MetaConversionEvent::findOrFail($this->conversionEventId);
 
+        if ($event->event_name === 'Purchase' && ! $configuration->purchaseEnabled()) {
+            $this->markPermanentlyFailed($event, 'Purchase delivery is disabled.');
+
+            return;
+        }
+
         $version = trim((string) config('services.meta_capi.graph_api_version'), '/');
         $pixelId = config('services.meta_capi.pixel_id');
         $payload = $event->payload;
@@ -73,13 +85,39 @@ class SendMetaConversionEventJob implements ShouldQueue
 
         try {
             $response = Http::asJson()
-                ->timeout(10)
-                ->post("https://graph.facebook.com/{$version}/{$pixelId}/events", $request)
-                ->throw();
+                ->connectTimeout(5)
+                ->timeout(15)
+                ->post("https://graph.facebook.com/{$version}/{$pixelId}/events", $request);
 
-            if ((int) $response->json('events_received', 0) < 1) {
-                throw new RuntimeException('Meta did not acknowledge the event.');
+            if ($response->successful() && (int) $response->json('events_received', 0) >= 1) {
+                $updated = MetaConversionEvent::whereKey($event->id)
+                    ->where('status', 'processing')
+                    ->update([
+                        'status' => 'sent',
+                        'sent_at' => now(),
+                        'last_error' => null,
+                        'updated_at' => now(),
+                    ]);
+
+                if ($updated !== 1) {
+                    throw new RuntimeException('Meta event state changed before acknowledgement was saved.');
+                }
+
+                return;
             }
+
+            $status = $response->status();
+            if ($status >= 400 && $status < 500 && ! in_array($status, [408, 409, 429], true)) {
+                $this->markPermanentlyFailed($event, "Meta API rejected the event with HTTP {$status}.");
+
+                return;
+            }
+
+            $diagnostic = $response->successful()
+                ? 'Meta API did not acknowledge the submitted event.'
+                : "Meta API temporarily failed with HTTP {$status}.";
+
+            throw new RuntimeException($diagnostic);
         } catch (Throwable $exception) {
             MetaConversionEvent::whereKey($event->id)
                 ->where('status', 'processing')
@@ -90,12 +128,6 @@ class SendMetaConversionEventJob implements ShouldQueue
 
             throw $exception;
         }
-
-        $event->forceFill([
-            'status' => 'sent',
-            'sent_at' => now(),
-            'last_error' => null,
-        ])->save();
     }
 
     public function failed(?Throwable $exception): void
@@ -103,6 +135,23 @@ class SendMetaConversionEventJob implements ShouldQueue
         MetaConversionEvent::whereKey($this->conversionEventId)->update([
             'status' => 'failed',
             'last_error' => $exception ? class_basename($exception).': delivery failed.' : 'Meta delivery failed.',
+        ]);
+    }
+
+    private function markPermanentlyFailed(MetaConversionEvent $event, string $diagnostic): void
+    {
+        MetaConversionEvent::whereKey($event->id)
+            ->where('status', 'processing')
+            ->update([
+                'status' => 'failed',
+                'last_error' => $diagnostic,
+                'updated_at' => now(),
+            ]);
+
+        Log::warning('Meta CAPI event permanently rejected.', [
+            'conversion_event_id' => $event->id,
+            'event_name' => $event->event_name,
+            'diagnostic' => $diagnostic,
         ]);
     }
 }

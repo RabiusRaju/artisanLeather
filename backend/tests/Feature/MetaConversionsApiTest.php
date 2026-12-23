@@ -6,6 +6,7 @@ use App\Jobs\SendMetaConversionEventJob;
 use App\Models\MetaConversionEvent;
 use App\Services\MetaConversionsService;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Schema;
@@ -24,12 +25,16 @@ class MetaConversionsApiTest extends TestCase
         config([
             'services.meta_capi.pixel_id' => '1391039476332850',
             'services.meta_capi.access_token' => 'test-secret',
+            'services.meta_capi.purchase_enabled' => false,
             'services.meta_capi.graph_api_version' => 'v27.0',
+            'services.meta_capi.test_event_code' => null,
+            'services.meta_capi.test_session_token' => null,
         ]);
         Schema::create('meta_conversion_events', function (Blueprint $table): void {
             $table->id();
             $table->string('event_id')->unique();
             $table->string('event_name', 50);
+            $table->string('transaction_id', 100)->nullable()->unique();
             $table->text('payload');
             $table->string('status', 20)->default('queued')->index();
             $table->unsignedTinyInteger('attempts')->default(0);
@@ -64,6 +69,22 @@ class MetaConversionsApiTest extends TestCase
         config([
             'services.meta_capi.enabled' => true,
             'services.meta_capi.access_token' => null,
+        ]);
+
+        $this->postJson('/api/v1/tracking/meta', $this->browserPayload())
+            ->assertAccepted()
+            ->assertJson(['accepted' => true, 'queued' => false]);
+
+        $this->assertDatabaseCount('meta_conversion_events', 0);
+        Queue::assertNothingPushed();
+    }
+
+    public function test_invalid_graph_version_fails_closed_without_breaking_the_request(): void
+    {
+        Queue::fake();
+        config([
+            'services.meta_capi.enabled' => true,
+            'services.meta_capi.graph_api_version' => 'latest',
         ]);
 
         $this->postJson('/api/v1/tracking/meta', $this->browserPayload())
@@ -152,13 +173,30 @@ class MetaConversionsApiTest extends TestCase
         $this->assertFalse(app(MetaConversionsService::class)->isControlledTestSession('staging-session-secret'));
     }
 
-    public function test_internal_purchase_support_hashes_customer_data_and_rejects_event_id_reuse(): void
+    public function test_purchase_is_disabled_without_confirmed_revenue_configuration(): void
     {
         Queue::fake();
         config(['services.meta_capi.enabled' => true]);
+
+        $this->expectException(ValidationException::class);
+
+        app(MetaConversionsService::class)->queue('Purchase', 'purchase-AL-100', [
+            'transaction_id' => 'AL-100',
+            'custom_data' => ['currency' => 'OMR', 'value' => 20],
+        ]);
+    }
+
+    public function test_confirmed_purchase_is_transactionally_idempotent_and_hashes_customer_data(): void
+    {
+        Queue::fake();
+        config([
+            'services.meta_capi.enabled' => true,
+            'services.meta_capi.purchase_enabled' => true,
+        ]);
         $service = app(MetaConversionsService::class);
 
         $event = $service->queue('Purchase', 'purchase-AL-100', [
+            'transaction_id' => 'AL-100',
             'event_source_url' => 'https://artisanleatherom.com/order-confirmation',
             'email' => ' Owner@Example.com ',
             'phone' => '+968 9123 4567',
@@ -169,7 +207,9 @@ class MetaConversionsApiTest extends TestCase
         $this->assertSame([hash('sha256', '96891234567')], $event->payload['user_data']['ph']);
 
         $duplicate = $service->queue('Purchase', 'purchase-AL-100', [
+            'transaction_id' => 'AL-100',
             'event_source_url' => 'https://artisanleatherom.com/order-confirmation',
+            'custom_data' => ['currency' => 'OMR', 'value' => 20],
         ]);
 
         $this->assertSame($event->id, $duplicate->id);
@@ -180,6 +220,25 @@ class MetaConversionsApiTest extends TestCase
         $service->queue('SubmitOrder', 'purchase-AL-100', []);
     }
 
+    public function test_confirmed_transaction_rejects_a_different_event_id(): void
+    {
+        Queue::fake();
+        config([
+            'services.meta_capi.enabled' => true,
+            'services.meta_capi.purchase_enabled' => true,
+        ]);
+        $service = app(MetaConversionsService::class);
+        $context = [
+            'transaction_id' => 'AL-200',
+            'custom_data' => ['currency' => 'OMR', 'value' => 25],
+        ];
+
+        $service->queue('Purchase', 'purchase-AL-200', $context);
+
+        $this->expectException(ValidationException::class);
+        $service->queue('Purchase', 'purchase-conflict', $context);
+    }
+
     public function test_job_sends_meta_payload_once_and_does_not_attach_test_code_to_ordinary_events(): void
     {
         config([
@@ -187,6 +246,7 @@ class MetaConversionsApiTest extends TestCase
             'services.meta_capi.pixel_id' => '1391039476332850',
             'services.meta_capi.access_token' => 'test-secret',
             'services.meta_capi.test_event_code' => 'TEST8085',
+            'services.meta_capi.test_session_token' => 'staging-session-secret',
             'services.meta_capi.graph_api_version' => 'v27.0',
         ]);
         Http::fake(['graph.facebook.com/*' => Http::response(['events_received' => 1])]);
@@ -222,6 +282,7 @@ class MetaConversionsApiTest extends TestCase
         config([
             'services.meta_capi.enabled' => true,
             'services.meta_capi.test_event_code' => 'TEST8085',
+            'services.meta_capi.test_session_token' => 'staging-session-secret',
         ]);
         Http::fake(['graph.facebook.com/*' => Http::response(['events_received' => 1])]);
         $event = MetaConversionEvent::create([
@@ -296,6 +357,131 @@ class MetaConversionsApiTest extends TestCase
         } finally {
             $this->assertSame('queued', $event->fresh()->status);
         }
+    }
+
+    public function test_permanent_meta_rejection_is_not_retried(): void
+    {
+        config(['services.meta_capi.enabled' => true]);
+        Http::fake(['graph.facebook.com/*' => Http::response(['error' => ['message' => 'Invalid token']], 401)]);
+        $event = MetaConversionEvent::create([
+            'event_id' => 'permanent-failure-1',
+            'event_name' => 'PageView',
+            'payload' => [
+                'event_name' => 'PageView',
+                'event_time' => now()->timestamp,
+                'event_id' => 'permanent-failure-1',
+                'action_source' => 'website',
+            ],
+        ]);
+
+        (new SendMetaConversionEventJob($event->id))->handle();
+
+        $this->assertSame('failed', $event->fresh()->status);
+        $this->assertSame(1, $event->fresh()->attempts);
+        $this->assertStringContainsString('HTTP 401', $event->fresh()->last_error);
+        $this->assertStringNotContainsString('Invalid token', $event->fresh()->last_error);
+    }
+
+    public function test_stale_processing_event_is_reclaimed_with_original_event_id(): void
+    {
+        config(['services.meta_capi.enabled' => true]);
+        Http::fake(['graph.facebook.com/*' => Http::response(['events_received' => 1])]);
+        $event = MetaConversionEvent::create([
+            'event_id' => 'stale-event-1',
+            'event_name' => 'ViewContent',
+            'payload' => [
+                'event_name' => 'ViewContent',
+                'event_time' => now()->subHour()->timestamp,
+                'event_id' => 'stale-event-1',
+                'action_source' => 'website',
+            ],
+            'status' => 'processing',
+            'attempts' => 1,
+        ]);
+        MetaConversionEvent::whereKey($event->id)->update(['updated_at' => now()->subMinutes(16)]);
+
+        (new SendMetaConversionEventJob($event->id))->handle();
+
+        $this->assertSame('sent', $event->fresh()->status);
+        $this->assertSame(2, $event->fresh()->attempts);
+        Http::assertSent(fn ($request) => $request['data'][0]['event_id'] === 'stale-event-1'
+            && $request['data'][0]['event_time'] === $event->payload['event_time']);
+    }
+
+    public function test_sent_event_cannot_be_claimed_again(): void
+    {
+        config(['services.meta_capi.enabled' => true]);
+        Http::fake();
+        $event = MetaConversionEvent::create([
+            'event_id' => 'already-sent-1',
+            'event_name' => 'AddToCart',
+            'payload' => [
+                'event_name' => 'AddToCart',
+                'event_time' => now()->timestamp,
+                'event_id' => 'already-sent-1',
+                'action_source' => 'website',
+            ],
+            'status' => 'sent',
+            'attempts' => 1,
+            'sent_at' => now(),
+        ]);
+
+        (new SendMetaConversionEventJob($event->id))->handle();
+
+        Http::assertNothingSent();
+        $this->assertSame(1, $event->fresh()->attempts);
+    }
+
+    public function test_active_processing_event_cannot_be_claimed_by_another_worker(): void
+    {
+        config(['services.meta_capi.enabled' => true]);
+        Http::fake();
+        $event = MetaConversionEvent::create([
+            'event_id' => 'active-worker-1',
+            'event_name' => 'AddToCart',
+            'payload' => [
+                'event_name' => 'AddToCart',
+                'event_time' => now()->timestamp,
+                'event_id' => 'active-worker-1',
+                'action_source' => 'website',
+            ],
+            'status' => 'processing',
+            'attempts' => 1,
+        ]);
+
+        (new SendMetaConversionEventJob($event->id))->handle();
+
+        Http::assertNothingSent();
+        $this->assertSame('processing', $event->fresh()->status);
+        $this->assertSame(1, $event->fresh()->attempts);
+    }
+
+    public function test_failed_event_can_be_recovered_once_without_changing_event_id(): void
+    {
+        Queue::fake();
+        config(['services.meta_capi.enabled' => true]);
+        $event = MetaConversionEvent::create([
+            'event_id' => 'recover-failed-1',
+            'event_name' => 'ViewContent',
+            'payload' => [
+                'event_name' => 'ViewContent',
+                'event_time' => now()->subHour()->timestamp,
+                'event_id' => 'recover-failed-1',
+                'action_source' => 'website',
+            ],
+            'status' => 'failed',
+            'attempts' => 3,
+            'last_error' => 'Sanitized previous failure.',
+        ]);
+
+        $this->assertSame(0, Artisan::call('meta-capi:retry', ['eventId' => $event->id]));
+
+        $this->assertSame('queued', $event->fresh()->status);
+        $this->assertSame('recover-failed-1', $event->fresh()->event_id);
+        $this->assertSame(3, $event->fresh()->attempts);
+        Queue::assertPushed(SendMetaConversionEventJob::class, 1);
+        $this->assertSame(1, Artisan::call('meta-capi:retry', ['eventId' => $event->id]));
+        Queue::assertPushed(SendMetaConversionEventJob::class, 1);
     }
 
     private function browserPayload(): array

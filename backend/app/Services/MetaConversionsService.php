@@ -6,10 +6,13 @@ use App\Jobs\SendMetaConversionEventJob;
 use App\Models\MetaConversionEvent;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 
 class MetaConversionsService
 {
+    public function __construct(private readonly MetaCapiConfiguration $configuration) {}
+
     public const EVENTS = [
         'PageView',
         'ViewContent',
@@ -24,7 +27,13 @@ class MetaConversionsService
 
     public function queue(string $eventName, string $eventId, array $context): ?MetaConversionEvent
     {
-        if (! $this->isConfigured()) {
+        if (! $this->configuration->deliveryEnabled()) {
+            if (config('services.meta_capi.enabled')) {
+                Log::warning('Meta CAPI delivery is disabled by invalid configuration.', [
+                    'issues' => $this->configuration->issues(),
+                ]);
+            }
+
             return null;
         }
 
@@ -32,14 +41,20 @@ class MetaConversionsService
             throw ValidationException::withMessages(['event_name' => 'Unsupported Meta conversion event.']);
         }
 
+        $transactionId = $this->validatePurchase($eventName, $context);
+
         try {
             $event = MetaConversionEvent::create([
                 'event_id' => $eventId,
                 'event_name' => $eventName,
+                'transaction_id' => $transactionId,
                 'payload' => $this->payload($eventName, $eventId, $context),
             ]);
         } catch (UniqueConstraintViolationException) {
-            $event = MetaConversionEvent::where('event_id', $eventId)->firstOrFail();
+            $event = MetaConversionEvent::query()
+                ->where('event_id', $eventId)
+                ->when($transactionId !== null, fn ($query) => $query->orWhere('transaction_id', $transactionId))
+                ->firstOrFail();
         }
 
         if (! $event->wasRecentlyCreated) {
@@ -49,10 +64,22 @@ class MetaConversionsService
                 ]);
             }
 
+            if ($transactionId !== null && $event->transaction_id !== $transactionId) {
+                throw ValidationException::withMessages([
+                    'transaction_id' => 'This transaction is already associated with a different Meta event.',
+                ]);
+            }
+
+            if ($transactionId !== null && $event->event_id !== $eventId) {
+                throw ValidationException::withMessages([
+                    'transaction_id' => 'This confirmed transaction already has a different Meta event ID.',
+                ]);
+            }
+
             return $event;
         }
 
-        SendMetaConversionEventJob::dispatch($event->id);
+        SendMetaConversionEventJob::dispatch($event->id)->afterCommit();
 
         return $event;
     }
@@ -61,19 +88,40 @@ class MetaConversionsService
     {
         $expectedToken = (string) config('services.meta_capi.test_session_token');
 
-        return config('app.env') !== 'production'
+        return $this->configuration->controlledTestingEnabled()
             && $providedToken !== null
             && $providedToken !== ''
             && $expectedToken !== ''
-            && filled(config('services.meta_capi.test_event_code'))
             && hash_equals($expectedToken, $providedToken);
     }
 
-    private function isConfigured(): bool
+    private function validatePurchase(string $eventName, array $context): ?string
     {
-        return (bool) config('services.meta_capi.enabled')
-            && filled(config('services.meta_capi.pixel_id'))
-            && filled(config('services.meta_capi.access_token'));
+        if ($eventName !== 'Purchase') {
+            return null;
+        }
+
+        if (! $this->configuration->purchaseEnabled()) {
+            throw ValidationException::withMessages([
+                'event_name' => 'Purchase delivery is disabled until confirmed revenue is available.',
+            ]);
+        }
+
+        $transactionId = trim((string) Arr::get($context, 'transaction_id'));
+        $currency = (string) Arr::get($context, 'custom_data.currency');
+        $value = Arr::get($context, 'custom_data.value');
+
+        if ($transactionId === '' || mb_strlen($transactionId) > 100) {
+            throw ValidationException::withMessages(['transaction_id' => 'A valid confirmed transaction ID is required.']);
+        }
+
+        if (! preg_match('/^[A-Z]{3}$/', $currency) || ! is_numeric($value) || (float) $value <= 0) {
+            throw ValidationException::withMessages([
+                'custom_data' => 'Confirmed Purchase currency and value are required.',
+            ]);
+        }
+
+        return $transactionId;
     }
 
     private function payload(string $eventName, string $eventId, array $context): array

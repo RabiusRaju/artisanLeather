@@ -137,9 +137,24 @@ test('deduplicates page views caused by immediate remounts', () => {
   assert.equal(metaCalls.filter((call) => call[1] === 'PageView').length, 1)
 })
 
-test('persists purchase idempotency by transaction ID', () => {
+test('keeps purchase disabled without a confirmed-revenue signal', () => {
   const { googleCalls, metaCalls } = installWindow()
-  const purchase = { orderId: 'AL-2026-12345', value: 20, currency: 'OMR', items: [{ id: 5, name: 'Wallet', price: 20 }] }
+  const purchase = { orderId: 'AL-2026-12345', eventId: 'purchase-AL-2026-12345', value: 20, currency: 'OMR', items: [] }
+  assert.equal(trackPurchase(purchase), false)
+  assert.equal(googleCalls.length, 0)
+  assert.equal(metaCalls.length, 0)
+})
+
+test('persists confirmed purchase idempotency by transaction ID', () => {
+  const { googleCalls, metaCalls } = installWindow()
+  const purchase = {
+    orderId: 'AL-2026-12345',
+    eventId: 'purchase-AL-2026-12345',
+    confirmedRevenue: true,
+    value: 20,
+    currency: 'OMR',
+    items: [{ id: 5, name: 'Wallet', price: 20 }],
+  }
   assert.equal(trackPurchase(purchase), true)
   assert.equal(trackPurchase(purchase), false)
   assert.equal(googleCalls.length, 1)

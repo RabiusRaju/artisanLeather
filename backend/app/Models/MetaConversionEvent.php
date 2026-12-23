@@ -9,6 +9,7 @@ class MetaConversionEvent extends Model
     protected $fillable = [
         'event_id',
         'event_name',
+        'transaction_id',
         'payload',
         'status',
         'attempts',
