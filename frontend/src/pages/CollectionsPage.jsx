@@ -197,9 +197,9 @@ export default function CollectionsPage() {
       ? (activeCategory?.meta_title || `${categoryLabel} — Handcrafted Leather Goods`)
       : 'All Collections — Handcrafted Leather'
   const seoDesc = activeBrand
-    ? `Shop ${activeBrand.name} — handcrafted leather goods available from Artisan Leather in Muscat, Oman. Delivery across Oman and the GCC.`
+    ? `Shop ${activeBrand.name} — genuine leather goods selected by Artisan Leather, an Oman-based leather goods brand.`
     : category
-      ? (activeCategory?.meta_description || activeCategory?.description || `Browse our handcrafted leather ${category} collection. Premium quality from Artisan Leather in Muscat, Oman, with delivery across Oman and the GCC.`)
+      ? (activeCategory?.meta_description || activeCategory?.description || `Browse our genuine leather ${category} collection, carefully selected by Artisan Leather, an Oman-based leather goods brand.`)
       : 'Explore the full Artisan Leather collection — wallets, bags, belts and accessories, with delivery across Oman and the GCC.'
   const seoUrl = (category ? `/collections/${category}` : '/collections') + (brandFilter ? `?brand=${brandFilter}` : '')
 

@@ -27,7 +27,7 @@ export default function Home() {
     name: 'Artisan Leather',
     url: 'https://artisanleatherom.com',
     logo: 'https://artisanleatherom.com/logo.png',
-    description: 'Premium handcrafted leather goods — wallets, bags, belts and accessories from a brand based in Muscat, Oman.',
+    description: 'Premium genuine leather goods — wallets, bags, belts and accessories carefully selected by a brand based in Muscat, Oman.',
     telephone: phone,
     address: { '@type': 'PostalAddress', addressLocality: 'Muscat', addressCountry: 'OM' },
     contactPoint: {

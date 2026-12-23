@@ -385,7 +385,7 @@ class PrerenderController extends Controller
 
         return view('prerender.meta', [
             'title'       => $settings['homepage.seo.meta_title'] ?: 'Luxury Leather Wallets, Bags & Accessories',
-            'description' => $settings['homepage.seo.meta_description'] ?: 'Discover premium handcrafted leather wallets, bags, belts and accessories from Artisan Leather, Muscat Oman, with delivery across Oman and the GCC.',
+            'description' => $settings['homepage.seo.meta_description'] ?: 'Discover genuine leather wallets, bags, belts and accessories carefully selected by Artisan Leather, an Oman-based leather goods brand.',
             'image'       => 'https://artisanleatherom.com/og-image.jpg',
             'url'         => $url,
             'type'        => 'website',
@@ -405,7 +405,7 @@ class PrerenderController extends Controller
 
         return view('prerender.meta', [
             'title'       => $settings['about.seo.meta_title'] ?: 'Our Story — Leather Artisans, Muscat',
-            'description' => $settings['about.seo.meta_description'] ?: "Learn about Artisan Leather's heritage, craftsmanship philosophy, and the skilled artisans behind every handcrafted leather piece made in Muscat, Oman.",
+            'description' => $settings['about.seo.meta_description'] ?: 'Learn about Artisan Leather, an Oman-based leather goods brand focused on genuine materials, verified product information and timeless design.',
             'image'       => 'https://artisanleatherom.com/og-image.jpg',
             'url'         => $url,
             'type'        => 'website',
@@ -463,7 +463,7 @@ class PrerenderController extends Controller
 
         if ($activeBrand) {
             $title       = "{$activeBrand->name} — Handcrafted Leather";
-            $description = "Shop {$activeBrand->name} — handcrafted leather goods available from Artisan Leather in Muscat, Oman. Delivery across Oman and the GCC.";
+            $description = "Shop {$activeBrand->name} — genuine leather goods selected by Artisan Leather, an Oman-based leather goods brand.";
         } elseif ($category) {
             $categoryLabel = $isArabic
                 ? ($activeCategory?->name_ar ?: $activeCategory?->name ?: ucfirst($category))
@@ -472,8 +472,8 @@ class PrerenderController extends Controller
                 ? ($activeCategory?->meta_title_ar ?: "{$categoryLabel} — منتجات جلدية مصنوعة يدوياً")
                 : ($activeCategory?->meta_title ?: "{$categoryLabel} — Handcrafted Leather Goods");
             $description = $isArabic
-                ? ($activeCategory?->meta_description_ar ?: $activeCategory?->description_ar ?: "تصفح مجموعة {$categoryLabel} الجلدية المصنوعة يدوياً من أرتيزان ليذر.")
-                : ($activeCategory?->meta_description ?: $activeCategory?->description ?: "Browse our handcrafted leather {$category} collection. Premium quality from Artisan Leather in Muscat, Oman, with delivery across Oman and the GCC.");
+                ? ($activeCategory?->meta_description_ar ?: $activeCategory?->description_ar ?: "تصفح مجموعة {$categoryLabel} من الجلد الطبيعي، المختارة بعناية من آرتيزان ليذر، العلامة التجارية التي تتخذ من عُمان مقراً لها.")
+                : ($activeCategory?->meta_description ?: $activeCategory?->description ?: "Browse our genuine leather {$category} collection, carefully selected by Artisan Leather, an Oman-based leather goods brand.");
         } else {
             $title       = 'All Collections — Handcrafted Leather';
             $description = 'Explore the full Artisan Leather collection — wallets, bags, belts and accessories, with delivery across Oman and the GCC.';

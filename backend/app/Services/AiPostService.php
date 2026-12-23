@@ -703,7 +703,7 @@ Return a single JSON object with exactly these keys:
   "description_ar": "Full product description in Arabic (same length and quality)",
   "material": "Material name in English (e.g. Full-grain calf leather)",
   "material_ar": "Material name in Arabic",
-  "origin": "Origin in English (e.g. Handcrafted in Muscat, Oman)",
+  "origin": "Verified product-specific country of origin in English; do not infer it from the brand location",
   "origin_ar": "Origin in Arabic",
   "care": "Care instructions in English (3-5 bullet points as plain text, one per line)",
   "care_ar": "Care instructions in Arabic (same structure)",
@@ -732,7 +732,7 @@ Return a single JSON object with exactly these keys:
     "SEO alt text for image 2 (e.g. Heritage Bifold Wallet Open Interior Card Slots | Artisan Leather Oman)",
     "SEO alt text for image 3 (e.g. Heritage Bifold Wallet Side Profile Full-Grain Leather | Artisan Leather Oman)",
     "SEO alt text for image 4 (e.g. Heritage Bifold Wallet Cognac Brown Detail Close-Up | Artisan Leather Oman)",
-    "SEO alt text for image 5 (e.g. Heritage Bifold Wallet Handcrafted Oman Lifestyle | Artisan Leather Oman)",
+    "SEO alt text for image 5 describing only visible and verified product details",
     "SEO alt text for image 6 (e.g. Heritage Bifold Wallet Gift Packaging | Artisan Leather Oman)"
   ],
   "image_file_names": [
@@ -858,7 +858,7 @@ MSG;
         return <<<MSG
 Generate complete About page content for Artisan Leather based on this theme: "{$theme}"
 
-Artisan Leather is a premium leather goods brand based in Muscat, Oman — founded 2009. They sell handcrafted wallets, bags, belts, and accessories. Story: started as a passion project in a single workshop, grew across the GCC through quality and word of mouth. Tone: heritage, precision, authenticity.
+Artisan Leather is a premium leather goods brand and retailer based in Muscat, Oman. It does not currently operate its own manufacturing facility in Oman. Manufacturing origin is product-specific and must be supported by verified supplier or product information. Never equate being based in Oman with being made in Oman. Tone: precise, authentic and evidence-led.
 
 Provide every text field in both English and Arabic (Gulf Arabic, natural and professional — not a literal word-for-word translation). For every "*_ar" key, write the Arabic version of the field with the same key name minus "_ar".
 

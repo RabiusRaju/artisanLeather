@@ -65,8 +65,8 @@ class SiteContentSeeder extends Seeder
             'home.story.button_url_ar'     => '/about?lang=ar',
 
             // Footer
-            'footer.tagline'              => 'Premium handcrafted leather goods. Made in Oman. Delivered across the GCC.',
-            'footer.tagline_ar'           => 'منتجات جلدية فاخرة مصنوعة يدوياً. صُنعت في عُمان. تُوصَّل إلى دول الخليج.',
+            'footer.tagline'              => 'Premium genuine leather goods. Carefully selected for quality and timeless design. Based in Oman.',
+            'footer.tagline_ar'           => 'منتجات فاخرة من الجلد الطبيعي، مختارة بعناية لجودتها وتصميمها الخالد. علامة تجارية مقرها عُمان.',
             'footer.copyright'            => '© 2025 Artisan Leather · artisanleatherom.com · All rights reserved',
             'footer.copyright_ar'         => '© 2025 آرتيزان ليذر · artisanleatherom.com · جميع الحقوق محفوظة',
 
@@ -93,10 +93,10 @@ class SiteContentSeeder extends Seeder
             'about.story.years_label_ar'  => 'عاماً من الحرفة',
             'about.story.p1'              => 'Artisan Leather began not as a business plan, but as an obsession. Our founder spent years studying leatherwork — in Italy, in Morocco, and eventually in Oman — learning what makes a piece truly last.',
             'about.story.p1_ar'           => 'لم تبدأ آرتيزان ليذر كخطة عمل، بل كشغف. أمضى مؤسسنا سنوات في دراسة صناعة الجلود — في إيطاليا والمغرب، وأخيراً في عُمان — متعلماً ما الذي يجعل القطعة تدوم حقاً.',
-            'about.story.p2'              => 'The first workshop was a single room in Muscat. Three craftsmen. One set of tools. No shortcuts. That ethos has never changed, even as the brand has grown across the GCC.',
-            'about.story.p2_ar'           => 'كانت الورشة الأولى عبارة عن غرفة واحدة في مسقط. ثلاثة حرفيين. مجموعة أدوات واحدة. بلا اختصارات. لم تتغير هذه الروح أبداً، حتى مع نمو العلامة التجارية في جميع أنحاء الخليج.',
-            'about.story.p3'              => 'Today, every piece that leaves our workshop is still inspected by hand, still stitched by hand, and still conditioned by hand — because the day we stop caring is the day we stop being Artisan Leather.',
-            'about.story.p3_ar'           => 'اليوم، كل قطعة تغادر ورشتنا لا تزال تُفحص يدوياً، وتُخاط يدوياً، وتُعالج يدوياً — لأن اليوم الذي نتوقف فيه عن الاهتمام هو اليوم الذي نتوقف فيه عن كوننا آرتيزان ليذر.',
+            'about.story.p2'              => 'We work with manufacturing and craftsmanship partners, while treating country of origin as a product-specific fact that must be verified.',
+            'about.story.p2_ar'           => 'نتعاون مع شركاء في التصنيع والحرفية، ونتعامل مع بلد المنشأ بوصفه معلومة خاصة بكل منتج يجب التحقق منها.',
+            'about.story.p3'              => 'Our role is to select genuine leather goods carefully and present verified product details clearly to customers.',
+            'about.story.p3_ar'           => 'يتمثل دورنا في اختيار منتجات الجلد الطبيعي بعناية وتقديم معلومات المنتجات الموثقة بوضوح للعملاء.',
 
             // About — Craft Steps
             'about.craft.section_eyebrow' => 'The Process',
@@ -189,10 +189,10 @@ class SiteContentSeeder extends Seeder
             'about.timeline.section_title_ar' => 'ستة عشر عاماً من البناء',
             'about.timeline.1.year'       => '2009',
             'about.timeline.1.year_ar'    => '٢٠٠٩',
-            'about.timeline.1.title'      => 'First Workshop',
-            'about.timeline.1.title_ar'   => 'الورشة الأولى',
-            'about.timeline.1.desc'       => 'A small atelier opened in the heart of Muscat. Three craftsmen. One mission.',
-            'about.timeline.1.desc_ar'    => 'افتُتح مرسم صغير في قلب مسقط. ثلاثة حرفيين. مهمة واحدة.',
+            'about.timeline.1.title'      => 'Brand Established',
+            'about.timeline.1.title_ar'   => 'تأسيس العلامة التجارية',
+            'about.timeline.1.desc'       => 'Artisan Leather began its journey as an Oman-based leather goods brand.',
+            'about.timeline.1.desc_ar'    => 'بدأت آرتيزان ليذر رحلتها كعلامة تجارية للمنتجات الجلدية مقرها عُمان.',
             'about.timeline.2.year'       => '2013',
             'about.timeline.2.year_ar'    => '٢٠١٣',
             'about.timeline.2.title'      => 'First Collection',
@@ -215,8 +215,8 @@ class SiteContentSeeder extends Seeder
             'about.timeline.5.year_ar'    => '٢٠٢٥',
             'about.timeline.5.title'      => 'Online Launch',
             'about.timeline.5.title_ar'   => 'الإطلاق الإلكتروني',
-            'about.timeline.5.desc'       => 'Bringing our full collection online — crafted in Oman, delivered to the world.',
-            'about.timeline.5.desc_ar'    => 'إطلاق مجموعتنا الكاملة عبر الإنترنت — صُنعت في عُمان، وتُوصَّل إلى العالم.',
+            'about.timeline.5.desc'       => 'Bringing our carefully selected leather goods online from our base in Oman.',
+            'about.timeline.5.desc_ar'    => 'إتاحة منتجاتنا الجلدية المختارة بعناية عبر الإنترنت من مقرنا في عُمان.',
 
             // About — CTA
             'about.cta.eyebrow'           => 'Start Your Journey',

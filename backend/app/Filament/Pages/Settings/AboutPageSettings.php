@@ -298,7 +298,7 @@ class AboutPageSettings extends Page implements HasSchemas
 
                     TextInput::make('about.story.image_alt')
                         ->label('Story Image ALT Text')
-                        ->placeholder('e.g. Artisan Leather workshop detail showing handcrafted leather goods')
+                        ->placeholder('e.g. Artisan Leather genuine leather goods and material detail')
                         ->maxLength(125)
                         ->columnSpanFull(),
 
@@ -334,13 +334,13 @@ class AboutPageSettings extends Page implements HasSchemas
                     Textarea::make('about.story.p2')
                         ->label('Paragraph 2')
                         ->rows(3)
-                        ->placeholder('The first workshop was a single room in Muscat...')
+                        ->placeholder('Artisan Leather is an Oman-based leather goods brand...')
                         ->columnSpanFull(),
 
                     Textarea::make('about.story.p3')
                         ->label('Paragraph 3')
                         ->rows(3)
-                        ->placeholder('Today, every piece that leaves our workshop is still inspected by hand...')
+                        ->placeholder('Explain product selection without implying an owned workshop...')
                         ->columnSpanFull(),
                 ]),
 
@@ -517,7 +517,7 @@ class AboutPageSettings extends Page implements HasSchemas
                     TextInput::make('about.timeline.1.year')
                         ->label('Event 1 — Year')->placeholder('2009'),
                     TextInput::make('about.timeline.1.title')
-                        ->label('Event 1 — Title')->placeholder('First Workshop')->columnSpan(2),
+                        ->label('Event 1 — Title')->placeholder('Brand Established')->columnSpan(2),
                     Textarea::make('about.timeline.1.desc')
                         ->label('Event 1 — Description')->rows(2)->columnSpanFull(),
 
@@ -597,7 +597,7 @@ class AboutPageSettings extends Page implements HasSchemas
                     TextInput::make('about.seo.meta_title')
                         ->label('SEO Title (English)')
                         ->maxLength(70)
-                        ->placeholder('Our Story — Handcrafted Leather Artisans in Muscat, Oman')
+                        ->placeholder('Our Story — Premium Leather Brand in Muscat, Oman')
                         ->helperText(fn($state) => sprintf('%d chars · Max 60 for best display %s', mb_strlen($state ?? ''), mb_strlen($state ?? '') > 60 ? '⚠️' : '✅'))
                         ->live(onBlur: true)
                         ->columnSpanFull(),
@@ -606,7 +606,7 @@ class AboutPageSettings extends Page implements HasSchemas
                         ->label('SEO Description (English)')
                         ->maxLength(170)
                         ->rows(3)
-                        ->placeholder('Learn about Artisan Leather\'s heritage, craftsmanship philosophy, and the skilled artisans behind every handcrafted leather piece made in Muscat, Oman.')
+                        ->placeholder('Learn about Artisan Leather, an Oman-based leather goods brand focused on genuine materials and verified product information.')
                         ->helperText(fn($state) => sprintf('%d chars · Max 160 chars %s', mb_strlen($state ?? ''), mb_strlen($state ?? '') > 160 ? '⚠️' : '✅'))
                         ->live(onBlur: true)
                         ->columnSpanFull(),

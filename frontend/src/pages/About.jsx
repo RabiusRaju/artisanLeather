@@ -132,10 +132,10 @@ function StorySection() {
   const eyebrow        = s['about.story.eyebrow']         || 'Our Story'
   const yearsLabel     = s['about.story.years_label']     || 'Years of Craft'
   const p1             = s['about.story.p1']              || 'Artisan Leather began not as a business plan, but as an obsession. Our founder spent years studying leatherwork — in Italy, in Morocco, and eventually in Oman — learning what makes a piece truly last.'
-  const p2             = s['about.story.p2']              || 'The first workshop was a single room in Muscat. Three craftsmen. One set of tools. No shortcuts. That ethos has never changed, even as the brand has grown across the GCC.'
-  const p3             = s['about.story.p3']              || 'Today, every piece that leaves our workshop is still inspected by hand, still stitched by hand, and still conditioned by hand — because the day we stop caring is the day we stop being Artisan Leather.'
+  const p2             = s['about.story.p2']              || 'We work with manufacturing and craftsmanship partners, while treating country of origin as a product-specific fact that must be verified.'
+  const p3             = s['about.story.p3']              || 'Our role is to select genuine leather goods carefully and present verified product details clearly to customers.'
   const storyImage     = s['about.story.image']
-  const storyImageAlt  = s['about.story.image_alt']       || 'Artisan Leather craftsmanship and workshop detail'
+  const storyImageAlt  = s['about.story.image_alt']       || 'Artisan Leather genuine leather goods and material detail'
 
   return (
     <section className="py-28 px-6 lg:px-12 max-w-7xl mx-auto">
@@ -265,11 +265,11 @@ export default function About() {
   ]
 
   const timeline = [
-    { year: s['about.timeline.1.year'] || '2009', title: s['about.timeline.1.title'] || 'First Workshop',    desc: s['about.timeline.1.desc'] || 'A small atelier opened in the heart of Muscat. Three craftsmen. One mission.' },
+    { year: s['about.timeline.1.year'] || '2009', title: s['about.timeline.1.title'] || 'Brand Established', desc: s['about.timeline.1.desc'] || 'Artisan Leather began its journey as an Oman-based leather goods brand.' },
     { year: s['about.timeline.2.year'] || '2013', title: s['about.timeline.2.title'] || 'First Collection',  desc: s['about.timeline.2.desc'] || 'The Heritage Collection — six wallets and two belts — sold out in three weeks.' },
     { year: s['about.timeline.3.year'] || '2018', title: s['about.timeline.3.title'] || 'GCC Expansion',     desc: s['about.timeline.3.desc'] || 'Artisan Leather pieces reached Dubai, Riyadh, and Kuwait through word of mouth alone.' },
     { year: s['about.timeline.4.year'] || '2023', title: s['about.timeline.4.title'] || 'Flagship Identity', desc: s['about.timeline.4.desc'] || 'The gold-and-black mark became recognised across the Gulf.' },
-    { year: s['about.timeline.5.year'] || '2025', title: s['about.timeline.5.title'] || 'Online Launch',     desc: s['about.timeline.5.desc'] || 'Bringing our full collection online — crafted in Oman, delivered to the world.' },
+    { year: s['about.timeline.5.year'] || '2025', title: s['about.timeline.5.title'] || 'Online Launch',     desc: s['about.timeline.5.desc'] || 'Bringing our carefully selected leather goods online from our base in Oman.' },
   ]
 
   const heroEyebrow  = s['about.hero.eyebrow']        || 'Muscat · Oman · Est. 2009'

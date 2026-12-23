@@ -169,13 +169,13 @@ class BusinessSettings extends Page implements HasSchemas
                             Textarea::make('footer.tagline')
                                 ->label('Brand Tagline (English)')
                                 ->rows(2)
-                                ->placeholder('Premium handcrafted leather goods. Made in Oman. Delivered across the GCC.'),
+                                ->placeholder('Premium genuine leather goods. Carefully selected for quality and timeless design. Based in Oman.'),
 
                             Textarea::make('footer.tagline_ar')
                                 ->label('Brand Tagline (Arabic)')
                                 ->rows(2)
                                 ->extraAttributes(['dir' => 'rtl'])
-                                ->placeholder('منتجات جلدية فاخرة مصنوعة يدوياً. صُنعت في عُمان. تُوصَّل إلى دول الخليج.'),
+                                ->placeholder('منتجات فاخرة من الجلد الطبيعي، مختارة بعناية لجودتها وتصميمها الخالد. علامة تجارية مقرها عُمان.'),
 
                             TextInput::make('footer.copyright')
                                 ->label('Copyright Line (English)')
