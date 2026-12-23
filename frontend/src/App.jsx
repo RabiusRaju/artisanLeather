@@ -1,5 +1,5 @@
 import { useEffect, Suspense, lazy } from 'react'
-import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, useLocation, useNavigate } from 'react-router-dom'
 import { HelmetProvider } from 'react-helmet-async'
 import { useTranslation } from 'react-i18next'
 import './i18n'
@@ -53,12 +53,38 @@ function RTLSyncer() {
   return null
 }
 
+function LanguageUrlSyncer() {
+  const { i18n } = useTranslation()
+  const location = useLocation()
+  const navigate = useNavigate()
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search)
+    const isArabic = i18n.language?.startsWith('ar')
+    const currentLanguage = params.get('lang')
+
+    if (isArabic && currentLanguage !== 'ar') {
+      params.set('lang', 'ar')
+    } else if (!isArabic && currentLanguage) {
+      params.delete('lang')
+    } else {
+      return
+    }
+
+    const search = params.toString()
+    navigate(`${location.pathname}${search ? `?${search}` : ''}${location.hash}`, { replace: true })
+  }, [i18n.language, location.hash, location.pathname, location.search, navigate])
+
+  return null
+}
+
 function Layout() {
   const { pathname } = useLocation()
   const minimal = ['/checkout', '/order-confirmation', '/login', '/register'].includes(pathname)
   return (
     <>
       <RTLSyncer />
+      <LanguageUrlSyncer />
       <Analytics />
       <Navbar />
       <Suspense fallback={<div className="min-h-screen bg-dark" />}>

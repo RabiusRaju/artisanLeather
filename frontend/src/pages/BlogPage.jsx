@@ -103,7 +103,8 @@ function PostSkeleton() {
 }
 
 export default function BlogPage() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const isArabic = i18n.language?.startsWith('ar')
   const [activeCategory, setActiveCategory] = useState('')
   const { posts, loading } = usePosts(activeCategory ? { category: activeCategory } : {})
   const CATEGORIES = getCategories(t)
@@ -112,8 +113,10 @@ export default function BlogPage() {
   return (
     <div className="min-h-screen bg-dark pb-24">
       <SEO
-        title="The Leather Journal — Care Guides & Style Tips"
-        description="Expert leather care guides, style tips, and stories from the artisans at Artisan Leather, Muscat Oman."
+        title={isArabic ? 'مجلة الجلود — أدلة العناية ونصائح الاختيار' : 'The Leather Journal — Care Guides & Style Tips'}
+        description={isArabic
+          ? 'أدلة عملية للعناية بالجلود ومعرفة أنواعها واختيار المنتجات الجلدية المناسبة في عُمان.'
+          : 'Practical leather care, leather knowledge and product-selection guides for customers in Oman.'}
         url="/blog"
       />
 

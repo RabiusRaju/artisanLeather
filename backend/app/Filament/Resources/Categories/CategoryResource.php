@@ -2,22 +2,22 @@
 
 namespace App\Filament\Resources\Categories;
 
-use App\Filament\Resources\Categories\Pages;
+use App\Enums\NavigationGroupEnum;
 use App\Models\Category;
+use Filament\Actions\BulkActionGroup;
+use Filament\Actions\DeleteAction;
+use Filament\Actions\DeleteBulkAction;
+use Filament\Actions\EditAction;
 use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
-use App\Enums\NavigationGroupEnum;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Tabs;
 use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Schema;
-use Filament\Actions\BulkActionGroup;
-use Filament\Actions\DeleteAction;
-use Filament\Actions\DeleteBulkAction;
-use Filament\Actions\EditAction;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
@@ -28,9 +28,20 @@ class CategoryResource extends Resource
 {
     protected static ?string $model = Category::class;
 
-    public static function getNavigationIcon(): string { return 'heroicon-o-tag'; }
-    public static function getNavigationGroup(): string { return NavigationGroupEnum::Catalogue->value; }
-    public static function getNavigationSort(): int { return 1; }
+    public static function getNavigationIcon(): string
+    {
+        return 'heroicon-o-tag';
+    }
+
+    public static function getNavigationGroup(): string
+    {
+        return NavigationGroupEnum::Catalogue->value;
+    }
+
+    public static function getNavigationSort(): int
+    {
+        return 1;
+    }
 
     public static function form(Schema $schema): Schema
     {
@@ -41,11 +52,24 @@ class CategoryResource extends Resource
                         TextInput::make('name')
                             ->required()
                             ->live(onBlur: true)
-                            ->afterStateUpdated(fn($state, $set) => $set('slug', Str::slug($state))),
+                            ->afterStateUpdated(fn ($state, $set) => $set('slug', Str::slug($state))),
                         TextInput::make('slug')->required()->unique(ignoreRecord: true),
                         Textarea::make('description')
                             ->label('Collection Description')
                             ->rows(4)
+                            ->columnSpanFull(),
+                        Textarea::make('selection_guide')
+                            ->label('Product Selection Guidance')
+                            ->rows(4)
+                            ->columnSpanFull(),
+                        Repeater::make('related_links')
+                            ->label('Related Journal Links')
+                            ->schema([
+                                TextInput::make('label')->required()->maxLength(120),
+                                TextInput::make('label_ar')->label('Arabic Label')->maxLength(120),
+                                TextInput::make('url')->required()->startsWith('/blog/'),
+                            ])
+                            ->columns(3)
                             ->columnSpanFull(),
                         TextInput::make('image_alt')
                             ->label('Image ALT Text (English)')
@@ -59,6 +83,9 @@ class CategoryResource extends Resource
                         TextInput::make('name_ar')->label('Name (Arabic)'),
                         Textarea::make('description_ar')
                             ->label('Collection Description (Arabic)')
+                            ->rows(4),
+                        Textarea::make('selection_guide_ar')
+                            ->label('Product Selection Guidance (Arabic)')
                             ->rows(4),
                         TextInput::make('image_alt_ar')
                             ->label('Image ALT Text (Arabic)')
@@ -130,9 +157,9 @@ class CategoryResource extends Resource
     public static function getPages(): array
     {
         return [
-            'index'  => Pages\ListCategories::route('/'),
+            'index' => Pages\ListCategories::route('/'),
             'create' => Pages\CreateCategory::route('/create'),
-            'edit'   => Pages\EditCategory::route('/{record}/edit'),
+            'edit' => Pages\EditCategory::route('/{record}/edit'),
         ];
     }
 }

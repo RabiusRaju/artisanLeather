@@ -32,6 +32,8 @@ Route::withoutMiddleware([
     Route::get('/prerender/collections/{category?}', [PrerenderController::class, 'collections']);
     Route::get('/prerender/track',          [PrerenderController::class, 'track']);
     Route::get('/prerender/returns',        [PrerenderController::class, 'returns']);
+    Route::get('/prerender/privacy',        [PrerenderController::class, 'privacy']);
+    Route::get('/prerender/terms',          [PrerenderController::class, 'terms']);
 });
 
 // ── Dynamic XML Sitemap ────────────────────────────────────────────────────
@@ -45,13 +47,11 @@ Route::get('/sitemap.xml', function () {
         ->select('slug', 'updated_at')
         ->get();
 
-    $now = now()->toAtomString();
-
     $xml = '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
     $xml .= '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
         xmlns:xhtml="http://www.w3.org/1999/xhtml">' . "\n";
 
-    $appendLocalizedUrl = function (string $path, string $lastmod, string $freq, float $priority) use (&$xml): void {
+    $appendLocalizedUrl = function (string $path, ?string $lastmod, string $freq, float $priority) use (&$xml): void {
         $english = "https://artisanleatherom.com{$path}";
         $arabic = "{$english}?lang=ar";
 
@@ -60,7 +60,9 @@ Route::get('/sitemap.xml', function () {
             $xml .= '    <loc>'.htmlspecialchars($location, ENT_XML1)."</loc>\n";
             $xml .= "    <changefreq>{$freq}</changefreq>\n";
             $xml .= "    <priority>{$priority}</priority>\n";
-            $xml .= "    <lastmod>{$lastmod}</lastmod>\n";
+            if ($lastmod !== null) {
+                $xml .= "    <lastmod>{$lastmod}</lastmod>\n";
+            }
             $xml .= "    <xhtml:link rel=\"alternate\" hreflang=\"en\" href=\"{$english}\" />\n";
             $xml .= "    <xhtml:link rel=\"alternate\" hreflang=\"ar\" href=\"{$arabic}\" />\n";
             $xml .= "    <xhtml:link rel=\"alternate\" hreflang=\"x-default\" href=\"{$english}\" />\n";
@@ -83,7 +85,7 @@ Route::get('/sitemap.xml', function () {
     ];
 
     foreach ($static as [$path, $priority, $freq]) {
-        $appendLocalizedUrl($path, $now, $freq, $priority);
+        $appendLocalizedUrl($path, null, $freq, $priority);
     }
 
     // ── Product pages ─────────────────────────────────────────────────────
@@ -104,9 +106,8 @@ Route::get('/sitemap.xml', function () {
     }
 
     // ── Blog listing + individual posts ──────────────────────────────────
-    $appendLocalizedUrl('/blog', $now, 'weekly', 0.75);
-
     $posts = Post::published()->select('slug', 'updated_at')->latest('published_at')->get();
+    $appendLocalizedUrl('/blog', $posts->max('updated_at')?->toAtomString(), 'weekly', 0.75);
     foreach ($posts as $post) {
         $lastmod = $post->updated_at->toAtomString();
         $appendLocalizedUrl("/blog/{$post->slug}", $lastmod, 'monthly', 0.65);

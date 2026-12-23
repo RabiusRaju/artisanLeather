@@ -5,6 +5,7 @@ import { motion } from 'framer-motion'
 import SEO from '../components/SEO'
 import LegalText from '../components/LegalText'
 import { DEFAULT_WHATSAPP_NUMBER, normalizePhoneNumber } from '../lib/contact'
+import { useTranslation } from 'react-i18next'
 
 function Section({ title, children }) {
   return (
@@ -18,6 +19,8 @@ function Section({ title, children }) {
 }
 
 export default function ReturnPolicyPage() {
+  const { i18n } = useTranslation()
+  const isAr = i18n.language?.startsWith('ar')
   const email   = useSetting('business.email', '')
   const waNumber = normalizePhoneNumber(useSetting('business.whatsapp', DEFAULT_WHATSAPP_NUMBER))
   const { title, lastUpdated, sections, loading } = useLegalPage('returns')
@@ -25,8 +28,10 @@ export default function ReturnPolicyPage() {
   return (
     <div className="min-h-screen bg-dark">
       <SEO
-        title="Returns & Exchanges"
-        description="7-day return policy on all Artisan Leather orders. Unused, unaltered items in original packaging accepted. Exchanges welcome. Contact us to initiate."
+        title={isAr ? 'الإرجاع والاستبدال' : 'Returns & Exchanges'}
+        description={isAr
+          ? 'اطّلع على سياسة الإرجاع والاستبدال لدى أرتيزان ليذر وشروط الأهلية وطريقة التواصل لطلب المساعدة.'
+          : 'Read the Artisan Leather returns and exchanges policy, eligibility conditions and how to request assistance.'}
         url="/returns"
       />
 

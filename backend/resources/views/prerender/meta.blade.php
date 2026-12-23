@@ -21,6 +21,9 @@
     @if (!empty($extraSchema))
     <script type="application/ld+json">{!! $extraSchema !!}</script>
     @endif
+    @foreach (($extraSchemas ?? []) as $additionalSchema)
+    <script type="application/ld+json">{!! $additionalSchema !!}</script>
+    @endforeach
     <meta property="og:type" content="{{ $type }}" />
     <meta property="og:site_name" content="Artisan Leather" />
     <meta property="og:title" content="{{ $fullTitle }}" />
