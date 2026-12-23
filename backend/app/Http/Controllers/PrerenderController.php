@@ -12,6 +12,69 @@ use Illuminate\Http\Request;
 
 class PrerenderController extends Controller
 {
+    private const SITE_URL = 'https://artisanleatherom.com';
+
+    private function language(Request $request, bool $allowBangla = false): string
+    {
+        $supported = $allowBangla ? ['ar', 'bn'] : ['ar'];
+
+        return in_array($request->query('lang'), $supported, true)
+            ? $request->query('lang')
+            : 'en';
+    }
+
+    private function localizedUrls(string $path, string $language, array $query = []): array
+    {
+        unset($query['lang']);
+        $english = self::SITE_URL.$path.($query ? '?'.http_build_query($query) : '');
+        $arabicQuery = [...$query, 'lang' => 'ar'];
+        $arabic = self::SITE_URL.$path.'?'.http_build_query($arabicQuery);
+
+        return [
+            'url' => $language === 'ar' ? $arabic : $english,
+            'alternates' => [
+                'en' => $english,
+                'ar' => $arabic,
+                'x-default' => $english,
+            ],
+        ];
+    }
+
+    private function commonViewData(string $path, string $language, array $query = []): array
+    {
+        $localized = $this->localizedUrls($path, $language, $query);
+
+        return [
+            ...$localized,
+            'language' => $language,
+            'direction' => $language === 'ar' ? 'rtl' : 'ltr',
+        ];
+    }
+
+    private function productCards($products, bool $isArabic): array
+    {
+        return $products->map(function (Product $product) use ($isArabic): array {
+            $image = $product->images->first();
+            $imageUrl = $image?->url
+                ? (str_starts_with($image->url, 'http') ? $image->url : asset('storage/'.$image->url))
+                : null;
+
+            return [
+                'name' => $isArabic && filled($product->name_ar) ? $product->name_ar : $product->name,
+                'url' => self::SITE_URL.'/product/'.$product->slug.($isArabic ? '?lang=ar' : ''),
+                'price' => number_format((float) $product->price, 3, '.', '').' OMR',
+                'availability' => match ($product->cta_type ?? 'add_to_cart') {
+                    'pre_order' => $isArabic ? 'بالطلب المسبق' : 'Pre-order',
+                    'sold_out' => $isArabic ? 'غير متوفر' : 'Out of stock',
+                    default => $product->in_stock
+                        ? ($isArabic ? 'متوفر' : 'In stock')
+                        : ($isArabic ? 'غير متوفر' : 'Out of stock'),
+                },
+                'image' => $imageUrl,
+                'imageAlt' => $image?->alt_text ?: ($isArabic && filled($product->name_ar) ? $product->name_ar : $product->name),
+            ];
+        })->all();
+    }
     // Social/search crawlers that don't execute JavaScript — they only ever see
     // raw server HTML. The Caddy front server should route requests with these
     // user agents to these endpoints instead of the static SPA, so each page
@@ -40,35 +103,46 @@ class PrerenderController extends Controller
     // GET /prerender/blog  (listing page)
     public function blogIndex(Request $request)
     {
-        $url = 'https://artisanleatherom.com/blog';
+        $language = $this->language($request);
+        $isArabic = $language === 'ar';
+        $urls = $this->commonViewData('/blog', $language);
 
         if (!self::isBot($request)) {
-            return redirect($url);
+            return redirect($urls['url']);
         }
 
+        $posts = Post::published()->latest('published_at')->get();
+
         return view('prerender.meta', [
-            'title'       => 'The Leather Journal — Care Guides & Style Tips',
-            'description' => 'Expert leather care guides, style tips, and stories from the artisans at Artisan Leather, Muscat Oman.',
+            ...$urls,
+            'title'       => $isArabic ? 'مجلة الجلود — أدلة العناية ونصائح الأناقة' : 'The Leather Journal — Care Guides & Style Tips',
+            'description' => $isArabic ? 'أدلة عملية للعناية بالجلد ونصائح لاختيار المنتجات الجلدية من آرتيزان ليذر في عُمان.' : 'Practical leather care guides, buying advice and stories from Artisan Leather, an Oman-based leather goods brand.',
             'image'       => 'https://artisanleatherom.com/og-image.jpg',
-            'url'         => $url,
             'type'        => 'website',
+            'articles'    => $posts->map(fn (Post $post) => [
+                'title' => $isArabic && filled($post->title_ar) ? $post->title_ar : $post->title,
+                'excerpt' => $isArabic && filled($post->excerpt_ar) ? $post->excerpt_ar : $post->excerpt,
+                'url' => self::SITE_URL.'/blog/'.$post->slug.($isArabic ? '?lang=ar' : ''),
+            ])->all(),
         ]);
     }
 
     // GET /prerender/track
     public function track(Request $request)
     {
-        $url = 'https://artisanleatherom.com/track';
+        $language = $this->language($request);
+        $isArabic = $language === 'ar';
+        $urls = $this->commonViewData('/track', $language);
 
         if (!self::isBot($request)) {
-            return redirect($url);
+            return redirect($urls['url']);
         }
 
         return view('prerender.meta', [
-            'title'       => 'Track Your Order',
-            'description' => 'Track your Artisan Leather order status in real-time.',
+            ...$urls,
+            'title'       => $isArabic ? 'تتبع طلبك' : 'Track Your Order',
+            'description' => $isArabic ? 'تابع حالة طلبك من آرتيزان ليذر.' : 'Track your Artisan Leather order status.',
             'image'       => 'https://artisanleatherom.com/og-image.jpg',
-            'url'         => $url,
             'type'        => 'website',
         ]);
     }
@@ -76,16 +150,16 @@ class PrerenderController extends Controller
     // GET /prerender/blog/{slug}
     public function blogPost(Request $request, string $slug)
     {
-        $language = in_array($request->query('lang'), ['ar', 'bn'], true) ? $request->query('lang') : 'en';
+        $language = $this->language($request, true);
         $isArabic = $language === 'ar';
         $isBangla = $language === 'bn';
-        $url = "https://artisanleatherom.com/blog/{$slug}?lang={$language}";
+        $urls = $this->commonViewData("/blog/{$slug}", $language);
 
         // Defence in depth: if a human reaches this route directly (Caddy
         // misconfigured, or someone shared this URL), send them straight to
         // the real SPA page instead of showing the bare meta-only HTML.
         if (!self::isBot($request)) {
-            return redirect($url);
+            return redirect($urls['url']);
         }
 
         $post = Post::published()->where('slug', $slug)->firstOrFail();
@@ -130,34 +204,38 @@ class PrerenderController extends Controller
             ],
         ]);
 
-        // Include a plain-text excerpt of the actual content for Googlebot.
-        $bodyContent = mb_substr(strip_tags($content), 0, 1500);
-
         return view('prerender.meta', [
+            ...$urls,
             'title'       => $title,
             'description' => $description,
             'image'       => $image,
-            'url'         => $url,
             'type'        => 'article',
             'schema'      => $schema,
-            'bodyContent' => $bodyContent,
+            'bodyHtml'    => $content,
+            'breadcrumbs' => [
+                ['name' => $isArabic ? 'الرئيسية' : 'Home', 'url' => self::SITE_URL.'/'.($isArabic ? '?lang=ar' : '')],
+                ['name' => $isArabic ? 'مجلة الجلود' : 'Leather Journal', 'url' => self::SITE_URL.'/blog'.($isArabic ? '?lang=ar' : '')],
+                ['name' => $title, 'url' => $urls['url']],
+            ],
         ]);
     }
 
     // GET /prerender/returns
     public function returns(Request $request)
     {
-        $url = 'https://artisanleatherom.com/returns';
+        $language = $this->language($request);
+        $isArabic = $language === 'ar';
+        $urls = $this->commonViewData('/returns', $language);
 
         if (!self::isBot($request)) {
-            return redirect($url);
+            return redirect($urls['url']);
         }
 
         return view('prerender.meta', [
-            'title'       => 'Returns & Exchanges — Artisan Leather',
-            'description' => '7-day return policy on all Artisan Leather orders. Unused, unaltered items in original packaging accepted. Exchanges welcome. Contact us via WhatsApp to initiate.',
+            ...$urls,
+            'title'       => $isArabic ? 'الإرجاع والاستبدال — أرتيزان ليذر' : 'Returns & Exchanges — Artisan Leather',
+            'description' => $isArabic ? 'راجع سياسة الإرجاع والاستبدال الخاصة بآرتيزان ليذر وشروط أهلية المنتجات.' : 'Review the Artisan Leather returns and exchanges policy and product eligibility conditions.',
             'image'       => 'https://artisanleatherom.com/og-image.jpg',
-            'url'         => $url,
             'type'        => 'website',
         ]);
     }
@@ -165,12 +243,12 @@ class PrerenderController extends Controller
     // GET /prerender/product/{slug}
     public function product(Request $request, string $slug)
     {
-        $language = $request->query('lang') === 'ar' ? 'ar' : 'en';
+        $language = $this->language($request);
         $isArabic = $language === 'ar';
-        $url = "https://artisanleatherom.com/product/{$slug}?lang={$language}";
+        $urls = $this->commonViewData("/product/{$slug}", $language);
 
         if (!self::isBot($request)) {
-            return redirect($url);
+            return redirect($urls['url']);
         }
 
         $product   = Product::with([
@@ -219,7 +297,7 @@ class PrerenderController extends Controller
         $schemaData = [
             '@context'    => 'https://schema.org/',
             '@type'       => 'Product',
-            'name'        => $title,
+            'name'        => $isArabic && filled($product->name_ar) ? $product->name_ar : $product->name,
             'description' => strip_tags($bodyDescription),
             'image'       => $images ?: ($image ? [$image] : []),
             'sku'         => $product->sku ?: null,
@@ -233,7 +311,7 @@ class PrerenderController extends Controller
             ],
             'offers' => [
                 '@type'         => 'Offer',
-                'url'           => $url,
+                'url'           => $urls['url'],
                 'priceCurrency' => 'OMR',
                 'price'         => number_format((float) $product->price, 3, '.', ''),
                 'availability'  => $availability,
@@ -292,15 +370,49 @@ class PrerenderController extends Controller
             $faqs->map(fn ($faq) => ($isArabic && $faq->question_ar ? $faq->question_ar : $faq->question) . ' ' . ($isArabic && $faq->answer_ar ? $faq->answer_ar : $faq->answer))->join(' '),
         ])->filter()->map(fn ($content) => strip_tags($content))->join(' ');
 
+        $relatedProducts = Product::with(['images', 'stock'])
+            ->where('is_active', true)
+            ->where('category_id', $product->category_id)
+            ->whereKeyNot($product->getKey())
+            ->orderBy('sort_order')
+            ->limit(4)
+            ->get();
+
         return view('prerender.meta', [
+            ...$urls,
             'title'       => $title,
             'description' => $description,
             'image'       => $image,
-            'url'         => $url,
             'type'        => 'product',
             'schema'      => $schema,
             'extraSchema' => $faqSchema,
             'bodyContent' => $bodyContent,
+            'price'       => number_format((float) $product->price, 3, '.', '').' OMR',
+            'availability' => match ($product->cta_type ?? 'add_to_cart') {
+                'pre_order' => $isArabic ? 'بالطلب المسبق' : 'Pre-order',
+                'sold_out' => $isArabic ? 'غير متوفر' : 'Out of stock',
+                default => $product->in_stock ? ($isArabic ? 'متوفر' : 'In stock') : ($isArabic ? 'غير متوفر' : 'Out of stock'),
+            },
+            'images' => $product->images->map(fn ($productImage) => [
+                'url' => str_starts_with($productImage->url, 'http') ? $productImage->url : asset('storage/'.$productImage->url),
+                'alt' => $productImage->alt_text ?: ($isArabic && filled($product->name_ar) ? $product->name_ar : $product->name),
+            ])->all(),
+            'details' => $product->details->map(fn ($detail) => $isArabic && filled($detail->detail_ar) ? $detail->detail_ar : $detail->detail)->filter()->values()->all(),
+            'specifications' => $product->specifications->map(fn ($spec) => [
+                'label' => $isArabic && filled($spec->label_ar) ? $spec->label_ar : $spec->label,
+                'value' => $isArabic && filled($spec->value_ar) ? $spec->value_ar : $spec->value,
+            ])->all(),
+            'faqs' => $faqs->map(fn ($faq) => [
+                'question' => $isArabic && filled($faq->question_ar) ? $faq->question_ar : $faq->question,
+                'answer' => $isArabic && filled($faq->answer_ar) ? $faq->answer_ar : $faq->answer,
+            ])->all(),
+            'products' => $this->productCards($relatedProducts, $isArabic),
+            'productListTitle' => $isArabic ? 'منتجات ذات صلة' : 'Related products',
+            'breadcrumbs' => [
+                ['name' => $isArabic ? 'الرئيسية' : 'Home', 'url' => self::SITE_URL.'/'.($isArabic ? '?lang=ar' : '')],
+                ['name' => $categoryName ?: ($isArabic ? 'المجموعات' : 'Collections'), 'url' => self::SITE_URL.'/collections'.($product->category?->slug ? '/'.$product->category->slug : '').($isArabic ? '?lang=ar' : '')],
+                ['name' => $isArabic && filled($product->name_ar) ? $product->name_ar : $product->name, 'url' => $urls['url']],
+            ],
         ]);
     }
 
@@ -375,57 +487,88 @@ class PrerenderController extends Controller
     // GET /prerender/  (homepage)
     public function home(Request $request)
     {
-        $url = 'https://artisanleatherom.com/';
+        $language = $this->language($request);
+        $isArabic = $language === 'ar';
+        $urls = $this->commonViewData('/', $language);
 
         if (!self::isBot($request)) {
-            return redirect($url);
+            return redirect($urls['url']);
         }
 
         $settings = Setting::pluck('value', 'key');
+        $products = Product::with(['images', 'stock'])
+            ->where('is_active', true)
+            ->where('cta_type', 'add_to_cart')
+            ->orderBy('sort_order')
+            ->limit(12)
+            ->get();
+        $posts = Post::published()->latest('published_at')->limit(8)->get();
 
         return view('prerender.meta', [
-            'title'       => $settings['homepage.seo.meta_title'] ?: 'Luxury Leather Wallets, Bags & Accessories',
-            'description' => $settings['homepage.seo.meta_description'] ?: 'Discover genuine leather wallets, bags, belts and accessories carefully selected by Artisan Leather, an Oman-based leather goods brand.',
+            ...$urls,
+            'title'       => $isArabic
+                ? ($settings['homepage.seo.meta_title_ar'] ?? 'منتجات جلد طبيعي مختارة بعناية في عُمان')
+                : ($settings['homepage.seo.meta_title'] ?? 'Luxury Leather Wallets, Bags & Accessories'),
+            'description' => $isArabic
+                ? ($settings['homepage.seo.meta_description_ar'] ?? 'اكتشف محافظ وحقائب وأحزمة وإكسسوارات من الجلد الطبيعي، مختارة بعناية من آرتيزان ليذر، علامة تجارية مقرها عُمان.')
+                : ($settings['homepage.seo.meta_description'] ?? 'Discover genuine leather wallets, bags, belts and accessories carefully selected by Artisan Leather, an Oman-based leather goods brand.'),
             'image'       => 'https://artisanleatherom.com/og-image.jpg',
-            'url'         => $url,
             'type'        => 'website',
+            'products'    => $this->productCards($products, $isArabic),
+            'productListTitle' => $isArabic ? 'منتجات متوفرة' : 'Available products',
+            'articles' => $posts->map(fn (Post $post) => [
+                'title' => $isArabic && filled($post->title_ar) ? $post->title_ar : $post->title,
+                'excerpt' => $isArabic && filled($post->excerpt_ar) ? $post->excerpt_ar : $post->excerpt,
+                'url' => self::SITE_URL.'/blog/'.$post->slug.($isArabic ? '?lang=ar' : ''),
+            ])->all(),
         ]);
     }
 
     // GET /prerender/about
     public function about(Request $request)
     {
-        $url = 'https://artisanleatherom.com/about';
+        $language = $this->language($request);
+        $isArabic = $language === 'ar';
+        $urls = $this->commonViewData('/about', $language);
 
         if (!self::isBot($request)) {
-            return redirect($url);
+            return redirect($urls['url']);
         }
 
         $settings = Setting::pluck('value', 'key');
 
         return view('prerender.meta', [
-            'title'       => $settings['about.seo.meta_title'] ?: 'Our Story — Leather Artisans, Muscat',
-            'description' => $settings['about.seo.meta_description'] ?: 'Learn about Artisan Leather, an Oman-based leather goods brand focused on genuine materials, verified product information and timeless design.',
+            ...$urls,
+            'title'       => $isArabic
+                ? ($settings['about.seo.meta_title_ar'] ?? 'قصتنا — أرتيزان ليذر')
+                : ($settings['about.seo.meta_title'] ?? 'Our Story — Artisan Leather'),
+            'description' => $isArabic
+                ? ($settings['about.seo.meta_description_ar'] ?? 'تعرف على آرتيزان ليذر، علامة تجارية للمنتجات الجلدية مقرها عُمان، تركز على الخامات الطبيعية ومعلومات المنتجات الموثقة والتصميم الخالد.')
+                : ($settings['about.seo.meta_description'] ?? 'Learn about Artisan Leather, an Oman-based leather goods brand focused on genuine materials, verified product information and timeless design.'),
             'image'       => 'https://artisanleatherom.com/og-image.jpg',
-            'url'         => $url,
             'type'        => 'website',
+            'bodyContent' => $isArabic
+                ? collect([$settings['about.story.p1_ar'] ?? null, $settings['about.story.p2_ar'] ?? null, $settings['about.story.p3_ar'] ?? null])->filter()->join(' ')
+                : collect([$settings['about.story.p1'] ?? null, $settings['about.story.p2'] ?? null, $settings['about.story.p3'] ?? null])->filter()->join(' '),
         ]);
     }
 
     // GET /prerender/contact
     public function contact(Request $request)
     {
-        $url = 'https://artisanleatherom.com/contact';
+        $language = $this->language($request);
+        $isArabic = $language === 'ar';
+        $urls = $this->commonViewData('/contact', $language);
 
         if (!self::isBot($request)) {
-            return redirect($url);
+            return redirect($urls['url']);
         }
 
         return view('prerender.meta', [
-            'title'       => 'Contact Us — Muscat, Oman',
-            'description' => "Contact Artisan Leather via WhatsApp, email or our online form. We're based in Muscat, Oman and deliver across the GCC. Custom orders and enquiries welcome.",
+            ...$urls,
+            'title'       => $isArabic ? 'تواصل معنا — مسقط، عُمان' : 'Contact Us — Muscat, Oman',
+            'description' => $isArabic ? 'تواصل مع آرتيزان ليذر عبر واتساب أو البريد الإلكتروني أو نموذج التواصل. علامة تجارية مقرها مسقط، عُمان.' : 'Contact Artisan Leather via WhatsApp, email or our online form. We are based in Muscat, Oman.',
             'image'       => 'https://artisanleatherom.com/og-image.jpg',
-            'url'         => $url,
             'type'        => 'website',
         ]);
     }
@@ -433,16 +576,21 @@ class PrerenderController extends Controller
     // GET /prerender/collections/{category?}
     public function collections(Request $request, ?string $category = null)
     {
-        $language = $request->query('lang') === 'ar' ? 'ar' : 'en';
+        $language = $this->language($request);
         $isArabic = $language === 'ar';
-        $url = 'https://artisanleatherom.com/collections' . ($category ? "/{$category}" : '');
+        $path = '/collections'.($category ? "/{$category}" : '');
         $brandSlug = $request->query('brand');
-        if ($brandSlug) {
-            $url .= '?brand=' . $brandSlug;
-        }
+        $urls = $brandSlug
+            ? [
+                'url' => self::SITE_URL.$path.'?'.http_build_query(['brand' => $brandSlug]),
+                'alternates' => [],
+                'language' => $language,
+                'direction' => $isArabic ? 'rtl' : 'ltr',
+            ]
+            : $this->commonViewData($path, $language);
 
         if (!self::isBot($request)) {
-            return redirect($url);
+            return redirect($urls['url']);
         }
 
         $activeBrand    = $brandSlug ? Brand::where('slug', $brandSlug)->where('is_active', true)->first() : null;
@@ -450,13 +598,18 @@ class PrerenderController extends Controller
             ? Category::where('slug', $category)->where('is_active', true)->first()
             : null;
 
+        if (($category && ! $activeCategory) || ($brandSlug && ! $activeBrand)) {
+            abort(404);
+        }
+
         $productQuery = Product::with('images')->where('is_active', true);
         if ($activeBrand) {
             $productQuery->where('brand_id', $activeBrand->id);
         } elseif ($activeCategory) {
             $productQuery->where('category_id', $activeCategory->id);
         }
-        $imagePath = $activeCategory?->image ?: $productQuery->first()?->images->first()?->url;
+        $products = $productQuery->with('stock')->orderBy('sort_order')->get();
+        $imagePath = $activeCategory?->image ?: $products->first()?->images->first()?->url;
         $image = $imagePath
             ? (str_starts_with($imagePath, 'http') ? $imagePath : asset('storage/' . $imagePath))
             : 'https://artisanleatherom.com/og-image.jpg';
@@ -475,16 +628,18 @@ class PrerenderController extends Controller
                 ? ($activeCategory?->meta_description_ar ?: $activeCategory?->description_ar ?: "تصفح مجموعة {$categoryLabel} من الجلد الطبيعي، المختارة بعناية من آرتيزان ليذر، العلامة التجارية التي تتخذ من عُمان مقراً لها.")
                 : ($activeCategory?->meta_description ?: $activeCategory?->description ?: "Browse our genuine leather {$category} collection, carefully selected by Artisan Leather, an Oman-based leather goods brand.");
         } else {
-            $title       = 'All Collections — Handcrafted Leather';
-            $description = 'Explore the full Artisan Leather collection — wallets, bags, belts and accessories, with delivery across Oman and the GCC.';
+            $title       = $isArabic ? 'جميع المجموعات — منتجات جلد طبيعي' : 'All Collections — Genuine Leather Goods';
+            $description = $isArabic ? 'استكشف مجموعات آرتيزان ليذر من المحافظ والحقائب والأحزمة والإكسسوارات الجلدية.' : 'Explore Artisan Leather wallets, bags, belts and accessories.';
         }
 
         return view('prerender.meta', [
+            ...$urls,
             'title'       => $title,
             'description' => $description,
             'image'       => $image,
-            'url'         => $url,
             'type'        => 'website',
+            'products'    => $this->productCards($products, $isArabic),
+            'productListTitle' => $isArabic ? 'المنتجات' : 'Products',
         ]);
     }
 }

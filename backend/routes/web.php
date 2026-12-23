@@ -51,6 +51,23 @@ Route::get('/sitemap.xml', function () {
     $xml .= '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
         xmlns:xhtml="http://www.w3.org/1999/xhtml">' . "\n";
 
+    $appendLocalizedUrl = function (string $path, string $lastmod, string $freq, float $priority) use (&$xml): void {
+        $english = "https://artisanleatherom.com{$path}";
+        $arabic = "{$english}?lang=ar";
+
+        foreach ([$english, $arabic] as $location) {
+            $xml .= "  <url>\n";
+            $xml .= '    <loc>'.htmlspecialchars($location, ENT_XML1)."</loc>\n";
+            $xml .= "    <changefreq>{$freq}</changefreq>\n";
+            $xml .= "    <priority>{$priority}</priority>\n";
+            $xml .= "    <lastmod>{$lastmod}</lastmod>\n";
+            $xml .= "    <xhtml:link rel=\"alternate\" hreflang=\"en\" href=\"{$english}\" />\n";
+            $xml .= "    <xhtml:link rel=\"alternate\" hreflang=\"ar\" href=\"{$arabic}\" />\n";
+            $xml .= "    <xhtml:link rel=\"alternate\" hreflang=\"x-default\" href=\"{$english}\" />\n";
+            $xml .= "  </url>\n";
+        }
+    };
+
     // ── Static pages ──────────────────────────────────────────────────────
     $static = [
         ['/', 1.0, 'weekly'],
@@ -66,27 +83,13 @@ Route::get('/sitemap.xml', function () {
     ];
 
     foreach ($static as [$path, $priority, $freq]) {
-        $xml .= "  <url>\n";
-        $xml .= "    <loc>https://artisanleatherom.com{$path}</loc>\n";
-        $xml .= "    <changefreq>{$freq}</changefreq>\n";
-        $xml .= "    <priority>{$priority}</priority>\n";
-        $xml .= "    <lastmod>{$now}</lastmod>\n";
-        $xml .= "    <xhtml:link rel=\"alternate\" hreflang=\"en\" href=\"https://artisanleatherom.com{$path}\" />\n";
-        $xml .= "    <xhtml:link rel=\"alternate\" hreflang=\"ar\" href=\"https://artisanleatherom.com{$path}?lang=ar\" />\n";
-        $xml .= "  </url>\n";
+        $appendLocalizedUrl($path, $now, $freq, $priority);
     }
 
     // ── Product pages ─────────────────────────────────────────────────────
     foreach ($products as $product) {
         $lastmod = $product->updated_at->toAtomString();
-        $xml .= "  <url>\n";
-        $xml .= "    <loc>https://artisanleatherom.com/product/{$product->slug}</loc>\n";
-        $xml .= "    <changefreq>weekly</changefreq>\n";
-        $xml .= "    <priority>0.85</priority>\n";
-        $xml .= "    <lastmod>{$lastmod}</lastmod>\n";
-        $xml .= "    <xhtml:link rel=\"alternate\" hreflang=\"en\" href=\"https://artisanleatherom.com/product/{$product->slug}\" />\n";
-        $xml .= "    <xhtml:link rel=\"alternate\" hreflang=\"ar\" href=\"https://artisanleatherom.com/product/{$product->slug}?lang=ar\" />\n";
-        $xml .= "  </url>\n";
+        $appendLocalizedUrl("/product/{$product->slug}", $lastmod, 'weekly', 0.85);
     }
 
     // ── Collection brand pages ────────────────────────────────────────────
@@ -101,22 +104,12 @@ Route::get('/sitemap.xml', function () {
     }
 
     // ── Blog listing + individual posts ──────────────────────────────────
-    $xml .= "  <url>\n";
-    $xml .= "    <loc>https://artisanleatherom.com/blog</loc>\n";
-    $xml .= "    <changefreq>weekly</changefreq>\n";
-    $xml .= "    <priority>0.75</priority>\n";
-    $xml .= "    <lastmod>{$now}</lastmod>\n";
-    $xml .= "  </url>\n";
+    $appendLocalizedUrl('/blog', $now, 'weekly', 0.75);
 
     $posts = Post::published()->select('slug', 'updated_at')->latest('published_at')->get();
     foreach ($posts as $post) {
         $lastmod = $post->updated_at->toAtomString();
-        $xml .= "  <url>\n";
-        $xml .= "    <loc>https://artisanleatherom.com/blog/{$post->slug}</loc>\n";
-        $xml .= "    <changefreq>monthly</changefreq>\n";
-        $xml .= "    <priority>0.65</priority>\n";
-        $xml .= "    <lastmod>{$lastmod}</lastmod>\n";
-        $xml .= "  </url>\n";
+        $appendLocalizedUrl("/blog/{$post->slug}", $lastmod, 'monthly', 0.65);
     }
 
     $xml .= '</urlset>';
