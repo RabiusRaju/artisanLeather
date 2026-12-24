@@ -123,6 +123,11 @@ function ProductCard({ product, index }) {
           </h3>
           <div className="flex items-center justify-between mt-2">
             <p className="text-gold text-sm">{format(product.price)}</p>
+            <span className="text-xs text-white/70">
+              {product.cta_type === 'pre_order' ? (isAr ? 'بالطلب المسبق' : 'Pre-order')
+                : product.cta_type === 'sold_out' || !product.in_stock ? (isAr ? 'غير متوفر' : 'Out of stock')
+                  : (isAr ? 'متوفر' : 'In stock')}
+            </span>
             <span className="text-gold/0 group-hover:text-gold/60 text-lg transition-all duration-300 transform translate-x-2 group-hover:translate-x-0">→</span>
           </div>
         </div>
@@ -141,7 +146,7 @@ export default function CollectionsPage() {
   const [brandFilter, setBrandFilter] = useState(() => searchParams.get('brand') || '')
   const sortRef  = useRef(null)
   const brandRef = useRef(null)
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { brands } = useBrands()
   const { categories } = useCategories()
 
@@ -175,6 +180,10 @@ export default function CollectionsPage() {
   if (brandFilter)            apiParams.brand    = brandFilter
 
   const { products, loading } = useProducts(apiParams)
+  const available = p => p.in_stock && !['pre_order', 'sold_out'].includes(p.cta_type)
+  const displayedProducts = sortBy === 'default'
+    ? [...products].sort((a, b) => Number(available(b)) - Number(available(a)))
+    : products
 
   const activeCategory = categories.find(c => c.slug === category)
   const categoryLabel = category
@@ -191,16 +200,19 @@ export default function CollectionsPage() {
     })
   }, [loading, products, category, brandFilter, activeBrand?.name])
 
+  const isArabic = i18n.language?.startsWith('ar')
   const seoTitle = activeBrand
     ? `${activeBrand.name} — Handcrafted Leather`
     : category
       ? (activeCategory?.meta_title || `${categoryLabel} — Handcrafted Leather Goods`)
-      : 'All Collections — Handcrafted Leather'
+      : (isArabic ? 'جميع المجموعات — منتجات جلد طبيعي' : 'All Collections — Genuine Leather Goods')
   const seoDesc = activeBrand
-    ? `Shop ${activeBrand.name} — handcrafted leather goods available from Artisan Leather in Muscat, Oman. Delivery across Oman and the GCC.`
+    ? `Shop ${activeBrand.name} — genuine leather goods selected by Artisan Leather, an Oman-based leather goods brand.`
     : category
-      ? (activeCategory?.meta_description || activeCategory?.description || `Browse our handcrafted leather ${category} collection. Premium quality from Artisan Leather in Muscat, Oman, with delivery across Oman and the GCC.`)
-      : 'Explore the full Artisan Leather collection — wallets, bags, belts and accessories, with delivery across Oman and the GCC.'
+      ? (activeCategory?.meta_description || activeCategory?.description || `Browse our genuine leather ${category} collection, carefully selected by Artisan Leather, an Oman-based leather goods brand.`)
+      : (isArabic
+          ? 'استكشف محافظ وحقائب وأحزمة وإكسسوارات من الجلد الطبيعي مختارة بعناية من أرتيزان ليذر في عُمان.'
+          : 'Explore genuine leather wallets, bags, belts and accessories carefully selected by Artisan Leather in Oman.')
   const seoUrl = (category ? `/collections/${category}` : '/collections') + (brandFilter ? `?brand=${brandFilter}` : '')
 
   return (
@@ -236,6 +248,12 @@ export default function CollectionsPage() {
               {activeCategory.description}
             </motion.p>
           )}
+          {activeCategory?.selection_guide && (
+            <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.4 }}
+              className="max-w-3xl mx-auto mb-6 text-white/45 text-sm leading-relaxed">
+              {activeCategory.selection_guide}
+            </motion.p>
+          )}
           <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.4 }}
             className="text-white/35 text-sm tracking-wide">
             {loading ? '—' : `${products.length} ${products.length === 1 ? t('collections.piece') : t('collections.pieces')}`}
@@ -244,6 +262,20 @@ export default function CollectionsPage() {
       </section>
 
       <div className="max-w-7xl mx-auto px-6 lg:px-12 py-12">
+        {activeCategory?.related_links?.length > 0 && (
+          <nav aria-label={isArabic ? 'أدلة ذات صلة' : 'Related guides'} className="mb-10 border-b border-gold/10 pb-8">
+            <p className="text-gold/60 text-[10px] uppercase tracking-[0.3em] mb-4">
+              {isArabic ? 'أدلة ذات صلة' : 'Related leather guides'}
+            </p>
+            <div className="flex flex-wrap gap-x-6 gap-y-3">
+              {activeCategory.related_links.map((link) => (
+                <Link key={link.url} to={link.url} className="text-sm text-white/55 hover:text-gold transition-colors">
+                  {link.label} →
+                </Link>
+              ))}
+            </div>
+          </nav>
+        )}
         {/* Category highlights */}
         <div className="flex gap-6 overflow-x-auto pb-2 mb-10 -mx-6 px-6 lg:mx-0 lg:px-0 scrollbar-hide snap-x snap-mandatory justify-center">
           {[
@@ -356,8 +388,26 @@ export default function CollectionsPage() {
           <motion.div key={category + sortBy} initial={{ opacity: 0 }} animate={{ opacity: 1 }}
             transition={{ duration: 0.3 }}
             className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-3 gap-x-6 gap-y-14">
-            {products.map((p, i) => <ProductCard key={p.id} product={p} index={i} />)}
+            {displayedProducts.map((p, i) => <ProductCard key={p.id} product={p} index={i} />)}
           </motion.div>
+        )}
+
+        {category === 'wallets' && displayedProducts.some((product) => /card[- ]?(holder|wallet)/i.test(`${product.slug} ${product.name}`)) && (
+          <section className="mt-24 pt-14 border-t border-gold/10" aria-labelledby="card-holders-heading">
+            <h2 id="card-holders-heading" className="font-serif text-3xl md:text-4xl text-white font-light mb-4">
+              {isArabic ? 'حاملات البطاقات الجلدية' : 'Leather Card Holders'}
+            </h2>
+            <p className="text-white/45 text-sm leading-relaxed max-w-3xl mb-10">
+              {isArabic
+                ? 'خيارات صغيرة الحجم لتنظيم البطاقات الأساسية، مع توضيح حالة التوفر أو الطلب المسبق لكل منتج.'
+                : 'Compact options for essential cards, with stock or pre-order status shown on each product.'}
+            </p>
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-3 gap-x-6 gap-y-14">
+              {displayedProducts
+                .filter((product) => /card[- ]?(holder|wallet)/i.test(`${product.slug} ${product.name}`))
+                .map((product, index) => <ProductCard key={product.id} product={product} index={index} />)}
+            </div>
+          </section>
         )}
       </div>
     </div>

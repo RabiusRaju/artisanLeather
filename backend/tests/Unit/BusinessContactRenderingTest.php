@@ -15,6 +15,7 @@ class BusinessContactRenderingTest extends TestCase
         $this->assertStringContainsString("Setting::get('business.whatsapp', '96877057472')", $email);
         $this->assertStringNotContainsString('96812345678', $email);
         $this->assertStringNotContainsString('96892408246', $email);
+
         $this->assertStringContainsString("Setting::get('business.phone', '+968 77057472')", $invoice);
         $this->assertStringNotContainsString('+968 1234 5678', $invoice);
         $this->assertStringNotContainsString('+968 92408246', $invoice);

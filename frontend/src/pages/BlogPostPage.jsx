@@ -4,6 +4,7 @@ import { motion } from 'framer-motion'
 import { Helmet } from 'react-helmet-async'
 import { useTranslation } from 'react-i18next'
 import SEO from '../components/SEO'
+import { normalizeArticleHeadings } from '../utils/articleHeadings'
 import ShareButton from '../components/ShareButton'
 import { usePost } from '../hooks/usePost'
 import { usePosts } from '../hooks/usePosts'
@@ -281,7 +282,7 @@ export default function BlogPostPage() {
             prose-li:text-white/65
             prose-blockquote:border-gold/40 prose-blockquote:text-white/50 prose-blockquote:italic
             prose-hr:border-gold/20"
-          dangerouslySetInnerHTML={{ __html: post.content }}
+          dangerouslySetInnerHTML={{ __html: normalizeArticleHeadings(post.content, post.slug, i18n.language.split('-')[0]) }}
         />
 
         {/* Tags */}

@@ -11,7 +11,7 @@ import { useAuth }     from '../context/AuthContext'
 import { useToast }    from '../context/ToastContext'
 import { placeOrder }  from '../services/api'
 import { DEFAULT_WHATSAPP_NUMBER, normalizePhoneNumber } from '../lib/contact'
-import { trackAddPaymentInfo, trackWhatsAppClick } from '../lib/tracking'
+import { createMetaOrderTracking, trackAddPaymentInfo, trackWhatsAppClick } from '../lib/tracking'
 import { getUtmParams } from '../lib/utm'
 
 const omanGovernorates = [
@@ -139,7 +139,7 @@ export default function CheckoutPage() {
     }
 
     if (!hasPreorder && payment === 'whatsapp') {
-      trackWhatsAppClick('checkout_order', { cart_value: total, item_count: items.length })
+      trackWhatsAppClick('checkout')
       window.open(`https://wa.me/${waNumber}?text=${waMessage}`, '_blank')
       return
     }
@@ -173,6 +173,9 @@ export default function CheckoutPage() {
         utm_campaign: getUtmParams().utm_campaign || null,
       }
 
+      const metaTracking = createMetaOrderTracking()
+      if (metaTracking) payload.meta_tracking = metaTracking
+
       const res = await placeOrder(payload)
       const orderNum = res.data.order_number
       clearCart()
@@ -185,6 +188,7 @@ export default function CheckoutPage() {
           trackingTotal: convert(total),
           trackingCurrency: currency.code,
           payment: hasPreorder ? 'pending_confirmation' : payment,
+          metaEventId: metaTracking?.event_id,
         }
       })
     } catch (err) {

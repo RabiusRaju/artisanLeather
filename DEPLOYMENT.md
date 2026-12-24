@@ -100,3 +100,73 @@ Go to **GitHub repo → Settings → Secrets and variables → Actions → New r
   `* * * * * cd /var/www/artisanleather/backend && php artisan schedule:run >> /dev/null 2>&1`
 
 - GA4 Data API and Search Console scheduled reporting authentication is documented in `backend/docs/GOOGLE_REPORTING_OAUTH.md`. Keep OAuth credentials outside `/var/www`, preserve the organization key-creation policy, and keep staging reporting and Measurement Protocol delivery disabled by default.
+## Meta Conversions API
+
+Meta CAPI is disabled by default. Configure secrets only in the server-side Laravel `.env`; never
+place the access token in Git, GitHub build variables, or the Vite frontend environment.
+
+```env
+META_CAPI_ENABLED=false
+META_CAPI_PURCHASE_ENABLED=false
+META_PIXEL_ID=1391039476332850
+META_CAPI_ACCESS_TOKEN=
+META_CAPI_TEST_EVENT_CODE=
+META_CAPI_TEST_SESSION_TOKEN=
+META_GRAPH_API_VERSION=v27.0
+```
+
+`v27.0` is the current Graph API version verified against Meta's official versioning documentation
+on 23 December 2026. Recheck the supported version before a future upgrade; never use an
+unversioned CAPI endpoint.
+
+Safe staging validation order:
+
+1. Deploy the backend migration while `META_CAPI_ENABLED=false`.
+2. Add the staging-only token and Meta Test Events code to the staging backend `.env`.
+3. Generate a staging-only test-session token, store it only in the staging backend `.env`, run
+   `php artisan config:cache`, and confirm the staging queue connection is operational. Never
+   configure `META_CAPI_TEST_EVENT_CODE` or `META_CAPI_TEST_SESSION_TOKEN` in production.
+4. Set `META_CAPI_ENABLED=true` on staging only and exercise consented PageView, ViewContent,
+   AddToCart, AddToWishlist, InitiateCheckout, AddPaymentInfo, Contact, and SubmitOrder flows.
+5. Confirm matching browser `eventID` and server `event_id` values in Meta Test Events, catalog
+   product IDs matching database product IDs, and one processed event per ID.
+6. Return staging to `META_CAPI_ENABLED=false` when testing is complete if continuous staging
+   delivery is not required.
+
+Production must keep `META_CAPI_TEST_EVENT_CODE` and `META_CAPI_TEST_SESSION_TOKEN` empty. The
+application fails closed if production test configuration is present, required credentials are
+missing, or the Pixel/Graph version format is invalid. These failures do not interrupt storefront,
+cart, checkout, or order creation.
+
+For a controlled staging browser session, set the matching token temporarily in that tab only:
+
+```js
+sessionStorage.setItem('al_meta_test_session', 'staging-token-entered-manually')
+```
+
+Close the tab or remove the value after validation. The token is sent only as the
+`X-Meta-Test-Session` request header and is never built into frontend assets.
+
+The queue worker processes CAPI delivery with bounded retries. Failed delivery never blocks the
+storefront, cart, checkout, or order creation. Stored delivery payloads are encrypted by Laravel;
+email and phone are normalized and SHA-256 hashed before storage, and failure details are redacted.
+
+`Purchase` is protected by the separate `META_CAPI_PURCHASE_ENABLED` flag and is intentionally not
+connected to the current order lifecycle. The customer order table has no verified paid/settled
+state, so order submission must not be reported as revenue. Keep the flag `false` until a separately
+approved confirmed-revenue signal exists for every payment method. A future Purchase integration
+must provide one stable transaction ID, one stable browser/server event ID, actual confirmed value,
+and ISO currency. The database enforces one Purchase record per transaction.
+
+Delivery workers atomically claim queued or stale-processing events, retain the original event ID
+and event time across retries, and require Meta to acknowledge at least one received event. Retryable
+timeouts, rate limits, acknowledgement failures, and server errors use bounded queue retries;
+permanent 4xx rejections are stored as failed with sanitized diagnostics. To recover one eligible
+failed event after correcting its cause, use:
+
+```bash
+php artisan meta-capi:retry EVENT_DATABASE_ID
+```
+
+This command refuses sent, actively processing, queued, missing, or invalidly configured events. A
+persistent production queue worker is required before CAPI can be enabled.

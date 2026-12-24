@@ -13,6 +13,9 @@ class Category extends Model
         'slug',
         'description',
         'description_ar',
+        'selection_guide',
+        'selection_guide_ar',
+        'related_links',
         'image',
         'image_alt',
         'image_alt_ar',
@@ -24,7 +27,10 @@ class Category extends Model
         'sort_order',
     ];
 
-    protected $casts = ['is_active' => 'boolean'];
+    protected $casts = [
+        'is_active' => 'boolean',
+        'related_links' => 'array',
+    ];
 
     public function products(): HasMany
     {

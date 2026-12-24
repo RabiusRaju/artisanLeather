@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\PrerenderController;
 use App\Models\Brand;
+use App\Models\Category;
 use App\Models\Order;
 use App\Models\Post;
 use App\Models\Product;
@@ -21,6 +22,19 @@ Route::withoutMiddleware([
     \Illuminate\View\Middleware\ShareErrorsFromSession::class,
     \Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class,
 ])->group(function () {
+    Route::get('/route-check/{kind}/{slug}', function (string $kind, string $slug) {
+        $exists = match ($kind) {
+            'product' => Product::where('is_active', true),
+            'collections' => Category::where('is_active', true),
+            'blog' => Post::published(),
+        };
+        $field = $kind === 'product' && is_numeric($slug) ? 'id' : 'slug';
+        if (! $exists->where($field, $slug)->exists()) {
+            return response('Not Found', 404)->header('Cache-Control', 'no-store');
+        }
+
+        return response()->noContent();
+    })->whereIn('kind', ['product', 'collections', 'blog']);
     Route::get('/prerender/blog',           [PrerenderController::class, 'blogIndex']);
     Route::get('/prerender/blog/{slug}',    [PrerenderController::class, 'blogPost']);
     Route::get('/prerender/product/{slug}', [PrerenderController::class, 'product']);
@@ -32,6 +46,8 @@ Route::withoutMiddleware([
     Route::get('/prerender/collections/{category?}', [PrerenderController::class, 'collections']);
     Route::get('/prerender/track',          [PrerenderController::class, 'track']);
     Route::get('/prerender/returns',        [PrerenderController::class, 'returns']);
+    Route::get('/prerender/privacy',        [PrerenderController::class, 'privacy']);
+    Route::get('/prerender/terms',          [PrerenderController::class, 'terms']);
 });
 
 // ── Dynamic XML Sitemap ────────────────────────────────────────────────────
@@ -45,11 +61,28 @@ Route::get('/sitemap.xml', function () {
         ->select('slug', 'updated_at')
         ->get();
 
-    $now = now()->toAtomString();
-
     $xml = '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
     $xml .= '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
         xmlns:xhtml="http://www.w3.org/1999/xhtml">' . "\n";
+
+    $appendLocalizedUrl = function (string $path, ?string $lastmod, string $freq, float $priority) use (&$xml): void {
+        $english = "https://artisanleatherom.com{$path}";
+        $arabic = "{$english}?lang=ar";
+
+        foreach ([$english, $arabic] as $location) {
+            $xml .= "  <url>\n";
+            $xml .= '    <loc>'.htmlspecialchars($location, ENT_XML1)."</loc>\n";
+            $xml .= "    <changefreq>{$freq}</changefreq>\n";
+            $xml .= "    <priority>{$priority}</priority>\n";
+            if ($lastmod !== null) {
+                $xml .= "    <lastmod>{$lastmod}</lastmod>\n";
+            }
+            $xml .= "    <xhtml:link rel=\"alternate\" hreflang=\"en\" href=\"{$english}\" />\n";
+            $xml .= "    <xhtml:link rel=\"alternate\" hreflang=\"ar\" href=\"{$arabic}\" />\n";
+            $xml .= "    <xhtml:link rel=\"alternate\" hreflang=\"x-default\" href=\"{$english}\" />\n";
+            $xml .= "  </url>\n";
+        }
+    };
 
     // ── Static pages ──────────────────────────────────────────────────────
     $static = [
@@ -66,27 +99,13 @@ Route::get('/sitemap.xml', function () {
     ];
 
     foreach ($static as [$path, $priority, $freq]) {
-        $xml .= "  <url>\n";
-        $xml .= "    <loc>https://artisanleatherom.com{$path}</loc>\n";
-        $xml .= "    <changefreq>{$freq}</changefreq>\n";
-        $xml .= "    <priority>{$priority}</priority>\n";
-        $xml .= "    <lastmod>{$now}</lastmod>\n";
-        $xml .= "    <xhtml:link rel=\"alternate\" hreflang=\"en\" href=\"https://artisanleatherom.com{$path}\" />\n";
-        $xml .= "    <xhtml:link rel=\"alternate\" hreflang=\"ar\" href=\"https://artisanleatherom.com{$path}?lang=ar\" />\n";
-        $xml .= "  </url>\n";
+        $appendLocalizedUrl($path, null, $freq, $priority);
     }
 
     // ── Product pages ─────────────────────────────────────────────────────
     foreach ($products as $product) {
         $lastmod = $product->updated_at->toAtomString();
-        $xml .= "  <url>\n";
-        $xml .= "    <loc>https://artisanleatherom.com/product/{$product->slug}</loc>\n";
-        $xml .= "    <changefreq>weekly</changefreq>\n";
-        $xml .= "    <priority>0.85</priority>\n";
-        $xml .= "    <lastmod>{$lastmod}</lastmod>\n";
-        $xml .= "    <xhtml:link rel=\"alternate\" hreflang=\"en\" href=\"https://artisanleatherom.com/product/{$product->slug}\" />\n";
-        $xml .= "    <xhtml:link rel=\"alternate\" hreflang=\"ar\" href=\"https://artisanleatherom.com/product/{$product->slug}?lang=ar\" />\n";
-        $xml .= "  </url>\n";
+        $appendLocalizedUrl("/product/{$product->slug}", $lastmod, 'weekly', 0.85);
     }
 
     // ── Collection brand pages ────────────────────────────────────────────
@@ -101,22 +120,11 @@ Route::get('/sitemap.xml', function () {
     }
 
     // ── Blog listing + individual posts ──────────────────────────────────
-    $xml .= "  <url>\n";
-    $xml .= "    <loc>https://artisanleatherom.com/blog</loc>\n";
-    $xml .= "    <changefreq>weekly</changefreq>\n";
-    $xml .= "    <priority>0.75</priority>\n";
-    $xml .= "    <lastmod>{$now}</lastmod>\n";
-    $xml .= "  </url>\n";
-
     $posts = Post::published()->select('slug', 'updated_at')->latest('published_at')->get();
+    $appendLocalizedUrl('/blog', $posts->max('updated_at')?->toAtomString(), 'weekly', 0.75);
     foreach ($posts as $post) {
         $lastmod = $post->updated_at->toAtomString();
-        $xml .= "  <url>\n";
-        $xml .= "    <loc>https://artisanleatherom.com/blog/{$post->slug}</loc>\n";
-        $xml .= "    <changefreq>monthly</changefreq>\n";
-        $xml .= "    <priority>0.65</priority>\n";
-        $xml .= "    <lastmod>{$lastmod}</lastmod>\n";
-        $xml .= "  </url>\n";
+        $appendLocalizedUrl("/blog/{$post->slug}", $lastmod, 'monthly', 0.65);
     }
 
     $xml .= '</urlset>';

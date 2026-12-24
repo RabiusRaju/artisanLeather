@@ -11,6 +11,7 @@ import {
   trackPurchase,
   trackWhatsAppClick,
 } from '../src/lib/tracking.js'
+import { metaTestSessionHeaders } from '../src/services/api.js'
 
 function createStorage(initial = {}) {
   const values = new Map(Object.entries(initial))
@@ -27,6 +28,7 @@ function installWindow({ consent = true, ready = true } = {}) {
   global.window = {
     location: { href: 'https://artisanleatherom.com/product/example' },
     localStorage: createStorage(consent ? { al_cookie_consent: 'accepted' } : {}),
+    sessionStorage: createStorage(),
   }
   if (ready) {
     window.gtag = (...args) => googleCalls.push(args)
@@ -45,6 +47,14 @@ test('does not send or queue analytics without consent', () => {
   trackAddToCart({ id: 5, name: 'Wallet', price: 20, quantity: 1 })
   assert.equal(googleCalls.length, 0)
   assert.equal(metaCalls.length, 0)
+})
+
+test('adds a Meta test-session header only when entered for the current browser tab', () => {
+  installWindow()
+  assert.deepEqual(metaTestSessionHeaders(), {})
+
+  window.sessionStorage.setItem('al_meta_test_session', 'temporary-staging-token')
+  assert.deepEqual(metaTestSessionHeaders(), { 'X-Meta-Test-Session': 'temporary-staging-token' })
 })
 
 test('tracks a new action after consent changes from declined to accepted', () => {
@@ -130,9 +140,24 @@ test('deduplicates page views caused by immediate remounts', () => {
   assert.equal(metaCalls.filter((call) => call[1] === 'PageView').length, 1)
 })
 
-test('persists purchase idempotency by transaction ID', () => {
+test('keeps purchase disabled without a confirmed-revenue signal', () => {
   const { googleCalls, metaCalls } = installWindow()
-  const purchase = { orderId: 'AL-2026-12345', value: 20, currency: 'OMR', items: [{ id: 5, name: 'Wallet', price: 20 }] }
+  const purchase = { orderId: 'AL-2026-12345', eventId: 'purchase-AL-2026-12345', value: 20, currency: 'OMR', items: [] }
+  assert.equal(trackPurchase(purchase), false)
+  assert.equal(googleCalls.length, 0)
+  assert.equal(metaCalls.length, 0)
+})
+
+test('persists confirmed purchase idempotency by transaction ID', () => {
+  const { googleCalls, metaCalls } = installWindow()
+  const purchase = {
+    orderId: 'AL-2026-12345',
+    eventId: 'purchase-AL-2026-12345',
+    confirmedRevenue: true,
+    value: 20,
+    currency: 'OMR',
+    items: [{ id: 5, name: 'Wallet', price: 20 }],
+  }
   assert.equal(trackPurchase(purchase), true)
   assert.equal(trackPurchase(purchase), false)
   assert.equal(googleCalls.length, 1)

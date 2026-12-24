@@ -20,6 +20,7 @@ use App\Http\Controllers\Api\LegalPageController;
 use App\Http\Controllers\Api\ProductShareLinkController;
 use App\Http\Controllers\Api\NewsletterSubscriberController;
 use App\Http\Controllers\Api\MetaCatalogFeedController;
+use App\Http\Controllers\Api\MetaConversionController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/meta/catalog-feed.csv', MetaCatalogFeedController::class)
@@ -43,6 +44,7 @@ Route::prefix('v1')->middleware('throttle:120,1')->group(function () {
     Route::get('/faqs',                  [FaqController::class, 'index']);
     Route::get('/track/{orderNumber}', [TrackOrderController::class, 'show'])->middleware('throttle:20,1');
     Route::post('/orders',           [OrderController::class, 'store'])->middleware('throttle:10,1');
+    Route::post('/tracking/meta', MetaConversionController::class)->middleware('throttle:60,1');
     Route::post('/contact',          [ContactController::class, 'store'])->middleware('throttle:5,1');
     Route::post('/newsletter/subscribe', [NewsletterSubscriberController::class, 'store'])->middleware('throttle:5,1');
     Route::post('/coupons/validate', [CouponController::class, 'validateCode'])->middleware('throttle:20,1');

@@ -1,3 +1,5 @@
+import { sendMetaConversion } from '../services/api.js'
+
 const CONSENT_KEY = 'al_cookie_consent'
 const DEFAULT_CURRENCY = 'OMR'
 const pendingGoogleEvents = []
@@ -73,6 +75,37 @@ function sendMeta(method, event, params, options) {
   else pendingMetaEvents.push([method, event, params, options])
 }
 
+function readCookie(name) {
+  if (typeof document === 'undefined') return null
+  const prefix = `${encodeURIComponent(name)}=`
+  const value = document.cookie.split(';').map((part) => part.trim()).find((part) => part.startsWith(prefix))
+  return value ? decodeURIComponent(value.slice(prefix.length)) : null
+}
+
+function sendMetaServer(eventName, eventId, customData = null) {
+  if (!hasAnalyticsConsent() || typeof window === 'undefined') return
+  sendMetaConversion({
+    consent: true,
+    event_name: eventName,
+    event_id: eventId,
+    event_source_url: window.location.href,
+    fbp: readCookie('_fbp'),
+    fbc: readCookie('_fbc'),
+    custom_data: customData,
+  }).catch(() => {})
+}
+
+export function createMetaOrderTracking(eventId = createTrackingEventId('submit-order')) {
+  if (!hasAnalyticsConsent() || typeof window === 'undefined') return null
+  return {
+    consent: true,
+    event_id: eventId,
+    event_source_url: window.location.href,
+    fbp: readCookie('_fbp'),
+    fbc: readCookie('_fbc'),
+  }
+}
+
 export function flushTrackingQueues() {
   if (!hasAnalyticsConsent()) return
   if (typeof window.gtag === 'function') {
@@ -96,7 +129,9 @@ export function trackPageView(pathname, title) {
     page_title: title,
   }
   sendGoogle('page_view', params)
-  sendMeta('track', 'PageView', {})
+  const eventId = createTrackingEventId('page-view')
+  sendMeta('track', 'PageView', {}, { eventID: eventId })
+  sendMetaServer('PageView', eventId)
 
   const namedPage = NAMED_PAGES.find((page) => page.match(pathname))
   if (namedPage) {
@@ -123,7 +158,8 @@ export function trackViewContent(product, currency = DEFAULT_CURRENCY, converted
   if (!item.item_id || isRecent(`view_item:${item.item_id}`)) return
   const code = normalizeCurrency(currency)
   const trackedItem = { ...item, price: Number.parseFloat(convertedPrice ?? item.price) || 0 }
-  sendMeta('track', 'ViewContent', {
+  const eventId = createTrackingEventId('view-content')
+  const metaData = {
     content_name: trackedItem.item_name,
     content_category: trackedItem.item_category,
     content_ids: [trackedItem.item_id],
@@ -131,7 +167,9 @@ export function trackViewContent(product, currency = DEFAULT_CURRENCY, converted
     content_type: 'product',
     value: trackedItem.price,
     currency: code,
-  })
+  }
+  sendMeta('track', 'ViewContent', metaData, { eventID: eventId })
+  sendMetaServer('ViewContent', eventId, metaData)
   sendGoogle('view_item', { currency: code, value: trackedItem.price, items: [trackedItem] })
 }
 
@@ -153,6 +191,15 @@ export function trackAddToCart(item, currency = DEFAULT_CURRENCY, convertedUnitP
     value,
     currency: code,
   }, { eventID: eventId })
+  sendMetaServer('AddToCart', eventId, {
+    content_name: trackedItem.item_name,
+    content_category: trackedItem.item_category,
+    content_ids: [trackedItem.item_id],
+    contents: metaContents([trackedItem]),
+    content_type: 'product',
+    value,
+    currency: code,
+  })
   sendGoogle('add_to_cart', { currency: code, value, items: [trackedItem] })
   return true
 }
@@ -191,14 +238,17 @@ export function trackAddToWishlist(product, currency = DEFAULT_CURRENCY, convert
   const item = normalizedItem(product)
   const code = normalizeCurrency(currency)
   const trackedItem = { ...item, price: Number.parseFloat(convertedPrice ?? item.price) || 0 }
-  sendMeta('track', 'AddToWishlist', {
+  const eventId = createTrackingEventId('add-to-wishlist')
+  const metaData = {
     content_name: trackedItem.item_name,
     content_ids: [trackedItem.item_id],
     contents: metaContents([trackedItem]),
     content_type: 'product',
     value: trackedItem.price,
     currency: code,
-  })
+  }
+  sendMeta('track', 'AddToWishlist', metaData, { eventID: eventId })
+  sendMetaServer('AddToWishlist', eventId, metaData)
   sendGoogle('add_to_wishlist', { currency: code, value: trackedItem.price, items: [trackedItem] })
 }
 
@@ -219,6 +269,14 @@ export function trackInitiateCheckout({ value, items = [], currency = DEFAULT_CU
     contents: metaContents(normalized),
     content_type: 'product',
   }, { eventID: attemptId })
+  sendMetaServer('InitiateCheckout', attemptId, {
+    value: numericValue,
+    currency: code,
+    num_items: normalized.reduce((sum, item) => sum + item.quantity, 0),
+    content_ids: normalized.map((item) => item.item_id),
+    contents: metaContents(normalized),
+    content_type: 'product',
+  })
   sendGoogle('begin_checkout', { currency: code, value: numericValue, items: normalized })
   return true
 }
@@ -228,17 +286,20 @@ export function trackAddPaymentInfo({ paymentType, value, items = [], currency =
   const code = normalizeCurrency(currency)
   const numericValue = Number.parseFloat(value) || 0
   sendGoogle('add_payment_info', { currency: code, value: numericValue, payment_type: paymentType, items: normalized })
-  sendMeta('track', 'AddPaymentInfo', {
+  const eventId = createTrackingEventId('add-payment-info')
+  const metaData = {
     content_category: paymentType,
     content_ids: normalized.map((item) => item.item_id),
     contents: metaContents(normalized),
     content_type: 'product',
     value: numericValue,
     currency: code,
-  })
+  }
+  sendMeta('track', 'AddPaymentInfo', metaData, { eventID: eventId })
+  sendMetaServer('AddPaymentInfo', eventId, metaData)
 }
 
-export function trackOrderSubmitted({ orderId, value, items = [], currency = DEFAULT_CURRENCY, paymentType }) {
+export function trackOrderSubmitted({ orderId, value, items = [], currency = DEFAULT_CURRENCY, paymentType, eventId }) {
   const normalized = items.map((item) => normalizedItem(item))
   const code = normalizeCurrency(currency)
   const numericValue = Number.parseFloat(value) || 0
@@ -252,7 +313,7 @@ export function trackOrderSubmitted({ orderId, value, items = [], currency = DEF
     content_type: 'product',
     value: numericValue,
     currency: code,
-  })
+  }, { eventID: eventId || `submit-order-${orderId}` })
 }
 
 export function trackSubmitOrder({ orderId, value, items = [], currency = DEFAULT_CURRENCY, paymentMethod }) {
@@ -275,8 +336,8 @@ export function trackProductEnquiry({ productId, productName, source }) {
   sendMeta('trackCustom', 'ProductEnquiry', params)
 }
 
-export function trackPurchase({ orderId, value, items = [], currency = DEFAULT_CURRENCY }) {
-  if (!orderId || typeof window === 'undefined') return false
+export function trackPurchase({ orderId, value, items = [], currency = DEFAULT_CURRENCY, eventId, confirmedRevenue = false }) {
+  if (!confirmedRevenue || !orderId || !eventId || typeof window === 'undefined') return false
   const guardKey = `al_tracked_purchase_${orderId}`
   if (window.localStorage?.getItem(guardKey)) return false
   const normalized = items.map((item) => normalizedItem(item))
@@ -286,7 +347,7 @@ export function trackPurchase({ orderId, value, items = [], currency = DEFAULT_C
   sendMeta('track', 'Purchase', {
     order_id: String(orderId), value: numericValue, currency: code, content_type: 'product',
     content_ids: normalized.map((item) => item.item_id), contents: metaContents(normalized),
-  }, { eventID: `purchase-${orderId}` })
+  }, { eventID: eventId })
   sendGoogle('purchase', { transaction_id: String(orderId), currency: code, value: numericValue, items: normalized })
   return true
 }
@@ -305,7 +366,9 @@ export function trackWhatsAppClick(source, context = null) {
     ...(context?.id ? { item_id: String(context.id), item_name: context.name } : (context || {})),
   }
   sendGoogle('whatsapp_click', params)
-  sendMeta('track', 'Contact', params)
+  const eventId = createTrackingEventId('contact')
+  sendMeta('track', 'Contact', params, { eventID: eventId })
+  sendMetaServer('Contact', eventId, { content_name: source })
 }
 
 export function trackLead(source) {

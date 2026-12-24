@@ -196,7 +196,7 @@
     "from": "from",
     "free": "Free",
     "learnMore": "Learn More",
-    "origin": "Made in Oman",
+    "origin": "Based in Oman",
     "addToCart": "Add to Cart",
     "discoverHeritage": "Discover Our Heritage",
     "startJourney": "Start Your Journey",
@@ -207,8 +207,8 @@
       "eyebrow": "Our Story",
       "title1": "Crafted with Passion,",
       "title2": "Built to Last",
-      "p1": "At Artisan Leather, every piece begins with a single vision — to create something that transcends the ordinary. Founded in the heart of Oman, we source only the finest full-grain leathers from around the world.",
-      "p2": "Each stitch is placed by hand. Each edge is burnished to perfection. We believe that luxury is not just in the material — it is in the mastery of those who shape it.",
+      "p1": "Artisan Leather is an Oman-based leather goods brand focused on quality, function and timeless design.",
+      "p2": "We carefully select genuine leather goods and present product origin and construction details according to verified product or supplier information.",
       "yearsLabel": "Years of Craft"
     },
     "testimonials": {
@@ -221,7 +221,7 @@
     "journal": "Journal",
     "eyebrow": "The Leather Journal",
     "title": "Stories & Guides",
-    "subtitle": "Expert advice on leather care, styling and the craft behind every piece we make in Muscat, Oman.",
+    "subtitle": "Practical guidance on leather care, materials and timeless style from an Oman-based leather goods brand.",
     "articles": "Articles",
     "categories": "Categories",
     "expertAuthors": "Expert Authors",
@@ -240,7 +240,7 @@
     "articlesCount": "articles",
     "in": "in",
     "ctaTitle": "Ready to explore our collection?",
-    "ctaSubtitle": "Every piece is handcrafted in Muscat, Oman.",
+    "ctaSubtitle": "Explore genuine leather goods carefully selected for quality and timeless design.",
     "notFound": "Article not found",
     "backToJournal": "Back to the Journal"
   },
@@ -255,7 +255,7 @@
     "privacyPolicy": "Privacy Policy",
     "termsOfService": "Terms of Service",
     "returnPolicy": "Returns & Exchanges",
-    "tagline": "Premium handcrafted leather goods. Made in Oman. Delivered across the GCC.",
+    "tagline": "Premium genuine leather goods. Carefully selected for quality and timeless design. Based in Oman.",
     "copyright": "© 2025 Artisan Leather · artisanleatherom.com · All rights reserved"
   }
 }

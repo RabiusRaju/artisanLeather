@@ -10,6 +10,7 @@ use App\Models\OrderItem;
 use App\Models\Product;
 use App\Models\ProductStock;
 use App\Models\StockMovement;
+use App\Services\MetaConversionsService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
@@ -17,7 +18,7 @@ use Illuminate\Validation\Rule;
 
 class OrderController extends Controller
 {
-    public function store(Request $request)
+    public function store(Request $request, MetaConversionsService $metaConversions)
     {
         $validated = $request->validate([
             'first_name'     => 'required|string|max:100',
@@ -46,9 +47,34 @@ class OrderController extends Controller
             'utm_content'    => 'nullable|string|max:255',
             'gclid'          => 'nullable|string|max:255',
             'fbclid'         => 'nullable|string|max:255',
+            'meta_tracking' => 'nullable|array:consent,event_id,event_source_url,fbp,fbc',
+            'meta_tracking.consent' => 'required_with:meta_tracking|accepted',
+            'meta_tracking.event_id' => ['required_with:meta_tracking', 'string', 'max:100', 'regex:/^[A-Za-z0-9._:-]+$/'],
+            'meta_tracking.event_source_url' => [
+                'required_with:meta_tracking', 'url:https', 'max:2048',
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    $host = mb_strtolower((string) parse_url((string) $value, PHP_URL_HOST));
+                    $allowed = match (config('app.env')) {
+                        'production' => ['artisanleatherom.com', 'www.artisanleatherom.com'],
+                        'staging' => ['staging.artisanleatherom.com'],
+                        default => ['artisanleatherom.com', 'www.artisanleatherom.com', 'staging.artisanleatherom.com'],
+                    };
+                    if (! in_array($host, $allowed, true)) {
+                        $fail('The event source URL must be an Artisan Leather storefront URL.');
+                    }
+                },
+            ],
+            'meta_tracking.fbp' => 'nullable|string|max:255',
+            'meta_tracking.fbc' => 'nullable|string|max:255',
         ]);
 
-        return DB::transaction(function () use ($validated) {
+        $metaRequestContext = [
+            'client_ip_address' => $request->ip(),
+            'client_user_agent' => $request->userAgent(),
+            'test_event' => $metaConversions->isControlledTestSession($request->header('X-Meta-Test-Session')),
+        ];
+
+        return DB::transaction(function () use ($validated, $metaConversions, $metaRequestContext) {
             // C-1 FIX: Load prices from DB — never trust client-submitted prices
             $products = Product::whereIn('id', collect($validated['items'])->pluck('product_id'))
                 ->get()->keyBy('id');
@@ -179,6 +205,39 @@ class OrderController extends Controller
                 Mail::to(config('mail.from.address'))->queue(new OrderConfirmed($order));
             } catch (\Throwable) {
                 // Email failure should not fail the order
+            }
+
+            if (! empty($validated['meta_tracking'])) {
+                $tracking = $validated['meta_tracking'];
+                $metaItems = $order->items->map(fn (OrderItem $item) => [
+                    'id' => (string) $item->product_id,
+                    'quantity' => $item->quantity,
+                    'item_price' => round((float) $item->unit_price_omr * (float) $order->currency_rate, 3),
+                ])->all();
+
+                DB::afterCommit(function () use ($metaConversions, $tracking, $metaRequestContext, $order, $metaItems): void {
+                    try {
+                        $metaConversions->queue('SubmitOrder', $tracking['event_id'], [
+                            ...$metaRequestContext,
+                            'event_source_url' => $tracking['event_source_url'],
+                            'fbp' => $tracking['fbp'] ?? null,
+                            'fbc' => $tracking['fbc'] ?? null,
+                            'email' => $order->email,
+                            'phone' => $order->phone,
+                            'test_event' => $metaRequestContext['test_event'],
+                            'custom_data' => [
+                                'order_id' => $order->order_number,
+                                'currency' => $order->currency_code,
+                                'value' => round((float) $order->total_omr * (float) $order->currency_rate, 3),
+                                'content_type' => 'product',
+                                'content_ids' => array_column($metaItems, 'id'),
+                                'contents' => $metaItems,
+                            ],
+                        ]);
+                    } catch (\Throwable) {
+                        // Analytics must never interrupt a successful order.
+                    }
+                });
             }
 
             return response()->json([

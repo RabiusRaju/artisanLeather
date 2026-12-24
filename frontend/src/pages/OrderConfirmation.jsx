@@ -34,15 +34,15 @@ export default function OrderConfirmation() {
         currency: state.trackingCurrency || 'OMR',
         items: state.items || [],
       })
-    } else {
-      trackOrderSubmitted({
-        orderId: state.orderNum,
-        value: state.trackingTotal ?? state.total,
-        currency: state.trackingCurrency || 'OMR',
-        paymentType: state.payment,
-        items: state.items || [],
-      })
     }
+    trackOrderSubmitted({
+      orderId: state.orderNum,
+      value: state.trackingTotal ?? state.total,
+      currency: state.trackingCurrency || 'OMR',
+      paymentType: state.payment,
+      items: state.items || [],
+      eventId: state.metaEventId,
+    })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 

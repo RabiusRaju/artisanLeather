@@ -54,7 +54,7 @@ class BrandResource extends Resource
                             ->helperText('URL: /collections?brand=heritage-collection')
                             ->columnSpan(1),
                         TextInput::make('tagline')
-                            ->placeholder('e.g. Timeless craftsmanship, handmade in Oman.')
+                            ->placeholder('e.g. Genuine leather goods selected for timeless style.')
                             ->columnSpanFull(),
                         Textarea::make('description')
                             ->rows(4)
@@ -91,7 +91,7 @@ class BrandResource extends Resource
                             ->columnSpan(2),
                         TextInput::make('tagline_ar')
                             ->label('Tagline (Arabic)')
-                            ->placeholder('e.g. حرفية خالدة، مصنوعة يدوياً في عُمان.')
+                            ->placeholder('مثال: منتجات من الجلد الطبيعي مختارة لأناقتها الخالدة.')
                             ->columnSpanFull(),
                         Textarea::make('description_ar')
                             ->label('Description (Arabic)')
@@ -145,7 +145,7 @@ class BrandResource extends Resource
                         ->schema([
                             TextInput::make('meta_title')
                                 ->label('SEO Title')
-                                ->placeholder('e.g. Heritage Collection — Handcrafted Leather Wallets & Bags | Artisan Leather Oman')
+                                ->placeholder('e.g. Heritage Collection — Genuine Leather Wallets & Bags | Artisan Leather Oman')
                                 ->maxLength(70)
                                 ->helperText('Max 60 characters. Leave blank to auto-generate from collection name.')
                                 ->columnSpanFull(),

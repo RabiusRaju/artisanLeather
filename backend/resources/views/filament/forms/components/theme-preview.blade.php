@@ -30,7 +30,7 @@
                 Where Leather <span style="color:{{ $theme['accent'] }};">Becomes Legacy</span>
             </h2>
             <p style="color:{{ $mutedColor }}; font-size:12px; margin:0 0 16px;">
-                Handcrafted premium leather goods, made in Oman.
+                Premium genuine leather goods, carefully selected by an Oman-based brand.
             </p>
             <span style="display:inline-block; background:{{ $theme['accent'] }}; color:{{ $theme['bg'] }}; font-size:11px; font-weight:600; letter-spacing:1px; padding:8px 18px; border-radius:2px;">
                 Explore Collection

@@ -224,7 +224,8 @@ function ContactForm() {
 
 // ── Page ───────────────────────────────────────────────────────────────────
 export default function Contact() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const isAr = i18n.language?.startsWith('ar')
   const waNumber  = normalizePhoneNumber(useSetting('business.whatsapp', DEFAULT_WHATSAPP_NUMBER))
   const instagram = useSetting('social.instagram', '')
   const facebook  = useSetting('social.facebook', '')
@@ -247,8 +248,10 @@ export default function Contact() {
     <div className="min-h-screen bg-dark">
 
       <SEO
-        title="Contact Us — Muscat, Oman"
-        description="Contact Artisan Leather via WhatsApp, email or our online form. We're based in Muscat, Oman and deliver across the GCC. Custom orders and enquiries welcome."
+        title={isAr ? 'تواصل معنا — مسقط، عُمان' : 'Contact Us — Muscat, Oman'}
+        description={isAr
+          ? 'تواصل مع أرتيزان ليذر عبر واتساب أو البريد الإلكتروني أو نموذج التواصل للاستفسار عن المنتجات والطلبات.'
+          : 'Contact Artisan Leather by WhatsApp, email or our online form for product and order enquiries in Oman.'}
         url="/contact"
       />
 

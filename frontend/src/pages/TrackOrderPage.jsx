@@ -65,7 +65,13 @@ export default function TrackOrderPage() {
 
   return (
     <div className="min-h-screen bg-dark pt-32 pb-24 px-6 lg:px-12">
-      <SEO title="Track Your Order" description="Track your Artisan Leather order status in real-time." url="/track" />
+      <SEO
+        title={isAr ? 'تتبّع طلبك' : 'Track Your Order'}
+        description={isAr
+          ? 'تحقق من حالة طلبك لدى أرتيزان ليذر باستخدام رقم الطلب ومعلومات التحقق.'
+          : 'Check the status of your Artisan Leather order using your order number and verification details.'}
+        url="/track"
+      />
       <div className="max-w-2xl mx-auto">
 
         {/* Header */}

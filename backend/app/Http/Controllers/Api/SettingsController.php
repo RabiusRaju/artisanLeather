@@ -114,8 +114,8 @@ class SettingsController extends Controller
 
             // Footer
             'footer.tagline'                 => $settings['footer.tagline']             ?? ($locale === 'ar'
-                ? 'منتجات جلدية فاخرة مصنوعة يدوياً. صُنعت في عُمان. تُوصَّل إلى دول الخليج.'
-                : 'Premium handcrafted leather goods. Made in Oman. Delivered across the GCC.'),
+                ? 'منتجات فاخرة من الجلد الطبيعي، مختارة بعناية لجودتها وتصميمها الخالد. علامة تجارية مقرها عُمان.'
+                : 'Premium genuine leather goods. Carefully selected for quality and timeless design. Based in Oman.'),
             'footer.copyright'               => $settings['footer.copyright']           ?? ($locale === 'ar'
                 ? '© 2025 آرتيزان ليذر · artisanleatherom.com · جميع الحقوق محفوظة'
                 : '© 2025 Artisan Leather · artisanleatherom.com · All rights reserved'),
@@ -128,15 +128,15 @@ class SettingsController extends Controller
 
             // About — Story
             'about.story.image'              => !empty($settings['about.story.image']) ? asset('storage/' . $settings['about.story.image']) : null,
-            'about.story.image_alt'          => $settings['about.story.image_alt']          ?? 'Artisan Leather craftsmanship and workshop detail',
+            'about.story.image_alt'          => $settings['about.story.image_alt']          ?? 'Artisan Leather genuine leather goods and material detail',
             'about.story.eyebrow'            => $settings['about.story.eyebrow']            ?? 'Our Story',
             'about.story.headline'           => $settings['about.story.headline']           ?? 'Born from a Love',
             'about.story.headline_accent'    => $settings['about.story.headline_accent']    ?? 'of the Craft',
             'about.story.years'              => $settings['about.story.years']              ?? '16+',
             'about.story.years_label'        => $settings['about.story.years_label']        ?? 'Years of Craft',
             'about.story.p1'                 => $settings['about.story.p1']                 ?? 'Artisan Leather began not as a business plan, but as an obsession. Our founder spent years studying leatherwork — in Italy, in Morocco, and eventually in Oman — learning what makes a piece truly last.',
-            'about.story.p2'                 => $settings['about.story.p2']                 ?? 'The first workshop was a single room in Muscat. Three craftsmen. One set of tools. No shortcuts. That ethos has never changed, even as the brand has grown across the GCC.',
-            'about.story.p3'                 => $settings['about.story.p3']                 ?? 'Today, every piece that leaves our workshop is still inspected by hand, still stitched by hand, and still conditioned by hand — because the day we stop caring is the day we stop being Artisan Leather.',
+            'about.story.p2'                 => $settings['about.story.p2']                 ?? 'We work with manufacturing and craftsmanship partners, while treating country of origin as a product-specific fact that must be verified.',
+            'about.story.p3'                 => $settings['about.story.p3']                 ?? 'Our role is to select genuine leather goods carefully and present verified product details clearly to customers.',
 
             // About — Craft Steps
             'about.craft.section_eyebrow'    => $settings['about.craft.section_eyebrow'] ?? 'The Process',
@@ -193,8 +193,8 @@ class SettingsController extends Controller
             'about.timeline.section_eyebrow' => $settings['about.timeline.section_eyebrow'] ?? 'Our Journey',
             'about.timeline.section_title'   => $settings['about.timeline.section_title']   ?? 'Sixteen Years in the Making',
             'about.timeline.1.year'          => $settings['about.timeline.1.year']  ?? '2009',
-            'about.timeline.1.title'         => $settings['about.timeline.1.title'] ?? 'First Workshop',
-            'about.timeline.1.desc'          => $settings['about.timeline.1.desc']  ?? 'A small atelier opened in the heart of Muscat. Three craftsmen. One mission.',
+            'about.timeline.1.title'         => $settings['about.timeline.1.title'] ?? 'Brand Established',
+            'about.timeline.1.desc'          => $settings['about.timeline.1.desc']  ?? 'Artisan Leather began its journey as an Oman-based leather goods brand.',
             'about.timeline.2.year'          => $settings['about.timeline.2.year']  ?? '2013',
             'about.timeline.2.title'         => $settings['about.timeline.2.title'] ?? 'First Collection',
             'about.timeline.2.desc'          => $settings['about.timeline.2.desc']  ?? 'The Heritage Collection — six wallets and two belts — sold out in three weeks.',
@@ -206,7 +206,7 @@ class SettingsController extends Controller
             'about.timeline.4.desc'          => $settings['about.timeline.4.desc']  ?? 'The gold-and-black mark became recognised across the Gulf.',
             'about.timeline.5.year'          => $settings['about.timeline.5.year']  ?? '2025',
             'about.timeline.5.title'         => $settings['about.timeline.5.title'] ?? 'Online Launch',
-            'about.timeline.5.desc'          => $settings['about.timeline.5.desc']  ?? 'Bringing our full collection online — crafted in Oman, delivered to the world.',
+            'about.timeline.5.desc'          => $settings['about.timeline.5.desc']  ?? 'Bringing our carefully selected leather goods online from our base in Oman.',
 
             // About — CTA
             'about.cta.eyebrow'              => $settings['about.cta.eyebrow'] ?? 'Start Your Journey',

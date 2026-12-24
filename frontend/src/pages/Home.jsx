@@ -8,6 +8,7 @@ import Stats from '../components/Stats'
 import BestSellers from '../components/BestSellers'
 import Testimonials from '../components/Testimonials'
 import { useSettings } from '../hooks/useSettings'
+import { useTranslation } from 'react-i18next'
 import { DEFAULT_BUSINESS_PHONE, DEFAULT_WHATSAPP_NUMBER, normalizePhoneNumber } from '../lib/contact'
 
 const websiteSchema = {
@@ -19,6 +20,8 @@ const websiteSchema = {
 
 export default function Home() {
   const s = useSettings()
+  const { i18n } = useTranslation()
+  const isArabic = i18n.language?.startsWith('ar')
   const phone = s['business.phone'] || DEFAULT_BUSINESS_PHONE
   const whatsapp = normalizePhoneNumber(s['business.whatsapp'] || DEFAULT_WHATSAPP_NUMBER)
   const organizationSchema = {
@@ -27,7 +30,7 @@ export default function Home() {
     name: 'Artisan Leather',
     url: 'https://artisanleatherom.com',
     logo: 'https://artisanleatherom.com/logo.png',
-    description: 'Premium handcrafted leather goods — wallets, bags, belts and accessories from a brand based in Muscat, Oman.',
+    description: 'Premium genuine leather goods — wallets, bags, belts and accessories carefully selected by a brand based in Muscat, Oman.',
     telephone: phone,
     address: { '@type': 'PostalAddress', addressLocality: 'Muscat', addressCountry: 'OM' },
     contactPoint: {
@@ -36,15 +39,18 @@ export default function Home() {
       contactType: 'customer service',
       availableLanguage: ['English', 'Arabic'],
     },
-    sameAs: ['https://www.instagram.com/artisanleather', 'https://www.facebook.com/artisanleather'],
+    sameAs: [
+      s['social.instagram'],
+      s['social.facebook'],
+    ].filter(profile => /^https:\/\/(www\.)?(facebook|instagram)\.com\//i.test(profile)),
   }
 
   return (
     <main>
       <SEO
         url="/"
-        title={s['homepage.seo.meta_title'] || undefined}
-        description={s['homepage.seo.meta_description'] || undefined}
+        title={(isArabic ? s['homepage.seo.meta_title_ar'] : s['homepage.seo.meta_title']) || undefined}
+        description={(isArabic ? s['homepage.seo.meta_description_ar'] : s['homepage.seo.meta_description']) || undefined}
         type="website"
       />
       <Helmet>

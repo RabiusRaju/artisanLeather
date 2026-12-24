@@ -360,8 +360,8 @@ class TestimonialResource extends Resource
                             ->color('gray')
                             ->action(function ($get, $set) {
                                 $product = trim($get('product') ?? '');
-                                $query   = $product ? ($product . ' leather Oman') : 'handcrafted leather goods Oman';
-                                $queryAr = $product ? ($product . ' جلد عمان') : 'منتجات جلدية يدوية الصنع عمان';
+                                $query   = $product ? ($product . ' leather product') : 'premium genuine leather goods';
+                                $queryAr = $product ? ($product . ' منتج جلدي') : 'منتجات فاخرة من الجلد الطبيعي';
                                 try {
                                     $results = self::fetchCompetitionData($query, $get('_competition_country') ?? 'all', $get('_competition_lang') ?? 'all', $queryAr);
                                     $set('_competition_json', json_encode($results));

@@ -76,7 +76,7 @@ class ProductResource extends Resource
                 ->schema([
                     Textarea::make('ai_prompt')
                         ->label('What is this product?')
-                        ->placeholder('e.g. Black premium calf leather bifold wallet with 8 card slots, handmade in Oman')
+                        ->placeholder('e.g. Black calf leather bifold wallet with 8 card slots; include origin only when verified')
                         ->helperText('Be specific about colour, material, style and use case.')
                         ->rows(4)
                         ->columnSpanFull(),
@@ -483,7 +483,7 @@ class ProductResource extends Resource
                                 ->schema([
                                     TextInput::make('meta_title')
                                         ->label('SEO Title (English)')
-                                        ->placeholder('e.g. Heritage Bifold Wallet — Handcrafted Leather | Artisan Leather Oman')
+                                        ->placeholder('e.g. Heritage Bifold Wallet — Genuine Leather | Artisan Leather Oman')
                                         ->maxLength(70)
                                         ->helperText(fn ($state) => sprintf(
                                             'Max 60 chars · %d chars used %s · Leave blank to auto-generate from product name.',
@@ -495,7 +495,7 @@ class ProductResource extends Resource
 
                                     Textarea::make('meta_description')
                                         ->label('SEO Description (English)')
-                                        ->placeholder('e.g. Handcrafted Heritage Bifold Wallet in full-grain leather. 8 card slots, 2 bill compartments. Delivery available across Oman. Shop at Artisan Leather Muscat.')
+                                        ->placeholder('e.g. Heritage Bifold Wallet in verified full-grain leather with 8 card slots and 2 bill compartments.')
                                         ->maxLength(170)
                                         ->rows(3)
                                         ->helperText('Max 160 characters. Describe the product with keywords. Leave blank to use the tagline.')
@@ -505,8 +505,8 @@ class ProductResource extends Resource
                                         ->label('Google Preview (English)')
                                         ->content(function ($get, $record) {
                                             $name  = $get('name') ?: ($record?->name ?? 'Product Name');
-                                            $title = $get('meta_title') ?: ($name . ' — Handcrafted Leather | Artisan Leather Oman');
-                                            $desc  = $get('meta_description') ?: ($get('tagline') ?: 'Premium handcrafted leather goods from Artisan Leather, Muscat Oman.');
+                                            $title = $get('meta_title') ?: ($name . ' — Genuine Leather | Artisan Leather Oman');
+                                            $desc  = $get('meta_description') ?: ($get('tagline') ?: 'Premium genuine leather goods selected by Artisan Leather, an Oman-based brand.');
                                             $slug  = $get('slug') ?: 'product-slug';
 
                                             return new HtmlString('
@@ -683,7 +683,7 @@ class ProductResource extends Resource
 
                                 TextInput::make('origin_ar')
                                     ->label('Origin (Arabic)')
-                                    ->placeholder('e.g. مخيط يدويًا في مسقط، عُمان')
+                                    ->placeholder('مثال: بلد المنشأ الموثق لهذا المنتج')
                                     ->columnSpan(1),
                             ])->columns(2),
 
@@ -692,7 +692,7 @@ class ProductResource extends Resource
                                 ->schema([
                                     TextInput::make('meta_title_ar')
                                         ->label('SEO Title (Arabic)')
-                                        ->placeholder('e.g. محفظة جلدية تراثية مصنوعة يدوياً | آرتيزان ليذر عُمان')
+                                        ->placeholder('مثال: محفظة تراثية من الجلد الطبيعي | آرتيزان ليذر عُمان')
                                         ->maxLength(70)
                                         ->helperText(fn ($state) => sprintf(
                                             'Max 60 chars · %d chars used %s.',
