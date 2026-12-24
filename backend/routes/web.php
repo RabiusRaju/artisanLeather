@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\PrerenderController;
 use App\Models\Brand;
+use App\Models\Category;
 use App\Models\Order;
 use App\Models\Post;
 use App\Models\Product;
@@ -21,6 +22,19 @@ Route::withoutMiddleware([
     \Illuminate\View\Middleware\ShareErrorsFromSession::class,
     \Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class,
 ])->group(function () {
+    Route::get('/route-check/{kind}/{slug}', function (string $kind, string $slug) {
+        $exists = match ($kind) {
+            'product' => Product::where('is_active', true),
+            'collections' => Category::where('is_active', true),
+            'blog' => Post::published(),
+        };
+        $field = $kind === 'product' && is_numeric($slug) ? 'id' : 'slug';
+        if (! $exists->where($field, $slug)->exists()) {
+            return response('Not Found', 404)->header('Cache-Control', 'no-store');
+        }
+
+        return response()->noContent();
+    })->whereIn('kind', ['product', 'collections', 'blog']);
     Route::get('/prerender/blog',           [PrerenderController::class, 'blogIndex']);
     Route::get('/prerender/blog/{slug}',    [PrerenderController::class, 'blogPost']);
     Route::get('/prerender/product/{slug}', [PrerenderController::class, 'product']);

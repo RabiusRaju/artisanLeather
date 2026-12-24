@@ -57,6 +57,15 @@
         </ol></nav>
         @endif
         <h1>{{ $title }}</h1>
+        @if (!empty($coverAlt) && !empty($image))
+            <img src="{{ $image }}" alt="{{ $coverAlt }}" />
+        @endif
+        @if (!empty($guide))<p>{{ $guide }}</p>@endif
+        @foreach ($guides ?? [] as $guideLink)
+            @if (preg_match('~^/blog/[a-z0-9-]+$~D', $guideLink['url'] ?? ''))
+                <a href="{{ $localizedPath($guideLink['url']) }}">{{ $language === 'ar' && filled($guideLink['label_ar'] ?? null) ? $guideLink['label_ar'] : $guideLink['label'] }}</a>
+            @endif
+        @endforeach
         <p>{{ $description }}</p>
         @if (!empty($price) || !empty($availability))
         <dl>

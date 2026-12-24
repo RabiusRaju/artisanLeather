@@ -123,7 +123,8 @@ function collectStructuredDataTypes(value, output) {
   }
 }
 
-function authHeaders() {
+function authHeaders(url) {
+  if (new URL(url).origin !== 'https://staging.artisanleatherom.com') return {}
   const username = process.env.SEO_BASIC_AUTH_USER
   const password = process.env.SEO_BASIC_AUTH_PASSWORD
   if (!username && !password) return {}
@@ -139,7 +140,7 @@ async function fetchWithRedirects(input, userAgent) {
     const response = await fetch(current, {
       method: 'GET',
       redirect: 'manual',
-      headers: { 'User-Agent': userAgent, Accept: 'text/html,application/xhtml+xml', ...authHeaders() },
+      headers: { 'User-Agent': userAgent, Accept: 'text/html,application/xhtml+xml', ...authHeaders(current) },
     })
 
     if (response.status >= 300 && response.status < 400) {
@@ -182,7 +183,8 @@ function extractUrls(text, origin) {
 
 async function sitemapSnapshot(origin) {
   const response = await fetch(`${origin}/sitemap.xml`, {
-    headers: { 'User-Agent': GOOGLEBOT_UA, Accept: 'application/xml,text/xml,*/*', ...authHeaders() },
+    redirect: 'error',
+    headers: { 'User-Agent': GOOGLEBOT_UA, Accept: 'application/xml,text/xml,*/*', ...authHeaders(origin) },
   })
   const body = await response.text()
   if (!response.ok) throw new Error(`Sitemap returned HTTP ${response.status}.`)

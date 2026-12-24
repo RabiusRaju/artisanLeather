@@ -1,0 +1,41 @@
+# Import inside the authenticated staging site, after existing bot and asset
+# handlers, replacing only the SPA fallback. Both sites must share this
+# private listener upstream. Never substitute a production API endpoint.
+@legalPhaseOne {
+    path /returns /privacy /terms
+    header_regexp User-Agent (?i)(Googlebot|bingbot|Applebot|facebookexternalhit|Facebot|Twitterbot|LinkedInBot|WhatsApp|TelegramBot|Slackbot|Discordbot|Pinterest|vkShare|SkypeUriPreview)
+}
+handle @legalPhaseOne {
+    rewrite * /prerender{uri}
+    reverse_proxy 127.0.0.1:18991 {
+        header_up -Authorization
+        header_up -Cookie
+        header_up Host api-staging.artisanleatherom.com
+        header_up X-Forwarded-Proto https
+        header_down Cache-Control "private, no-store"
+        header_down +Vary User-Agent
+    }
+}
+@dynamicPhaseOne path_regexp phaseone ^/(product|blog|collections)/([^/]+)/?$
+handle @dynamicPhaseOne {
+    route {
+        header Cache-Control "private, no-store"
+        forward_auth 127.0.0.1:18991 {
+            uri /route-check/{re.phaseone.1}/{re.phaseone.2}
+            header_up Host api-staging.artisanleatherom.com
+            header_up -Cookie
+            header_up -Authorization
+        }
+        rewrite * /index.html
+        file_server
+    }
+}
+@spaPhaseOne path_regexp ^/((about|contact|collections|blog|track|privacy|terms|returns|cart|checkout|order-confirmation|login|register|account|wishlist)|(track|survey|share)/[^/]+)?/?$
+handle @spaPhaseOne {
+    header Cache-Control "private, no-store"
+    rewrite * /index.html
+    file_server
+}
+handle {
+    file_server
+}

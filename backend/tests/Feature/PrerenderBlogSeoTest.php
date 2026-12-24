@@ -72,6 +72,19 @@ class PrerenderBlogSeoTest extends TestCase
             ->assertSee('الفقرة الأخيرة');
     }
 
+    public function test_browser_route_check_and_arabic_metadata_backfill(): void
+    {
+        $post = $this->publishedPost();
+        $this->get('/route-check/blog/long-guide?lang=ar')->assertNoContent();
+        $this->get('/route-check/blog/not-real')->assertNotFound();
+        $migration = require database_path('migrations/2026_12_24_000002_fill_missing_arabic_post_metadata.php');
+        $migration->up();
+        $this->assertSame($post->title_ar, $post->refresh()->meta_title_ar);
+        $this->assertSame($post->excerpt_ar, $post->meta_description_ar);
+        $migration->down();
+        $this->assertSame($post->title_ar, $post->refresh()->meta_title_ar);
+    }
+
     private function publishedPost(): Post
     {
         return Post::query()->create([

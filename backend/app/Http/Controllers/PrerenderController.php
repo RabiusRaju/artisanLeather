@@ -228,13 +228,14 @@ class PrerenderController extends Controller
             'description' => $description,
             'image' => $image,
             'type' => 'article',
+            'coverAlt' => ($isArabic ? $post->featured_image_alt_ar : ($isBangla ? $post->featured_image_alt_bn : $post->featured_image_alt)) ?: $title,
             'schema' => $schema,
             'extraSchemas' => [$this->breadcrumbSchema([
                 ['name' => $isArabic ? 'الرئيسية' : 'Home', 'url' => self::SITE_URL.'/'.($isArabic ? '?lang=ar' : '')],
                 ['name' => $isArabic ? 'مجلة الجلود' : 'Leather Journal', 'url' => self::SITE_URL.'/blog'.($isArabic ? '?lang=ar' : '')],
                 ['name' => $title, 'url' => $urls['url']],
             ])],
-            'bodyHtml' => preg_replace('/<(\/?)h1\b/iu', '<$1h2', $content),
+            'bodyHtml' => $this->articleHeadings($content, $slug, $language),
             'breadcrumbs' => [
                 ['name' => $isArabic ? 'الرئيسية' : 'Home', 'url' => self::SITE_URL.'/'.($isArabic ? '?lang=ar' : '')],
                 ['name' => $isArabic ? 'مجلة الجلود' : 'Leather Journal', 'url' => self::SITE_URL.'/blog'.($isArabic ? '?lang=ar' : '')],
@@ -243,7 +244,19 @@ class PrerenderController extends Controller
         ]);
     }
 
-    // GET /prerender/returns
+    private function articleHeadings(string $content, string $slug, string $language): string
+    {
+        $html = preg_replace('/<(\/?)h1\b/iu', '<$1h2', $content);
+        if ($slug === 'how-to-choose-the-best-hardware-for-leather-bags' && $language === 'en') {
+            return preg_replace('/<h3(\s[^>]*)?>Introduction<\/h3>/i', '<h2$1>Introduction</h2>', $html, 1);
+        }
+        if ($slug === 'frequently-asked-questions-about-leather-wallets' && $language === 'ar' && ! preg_match('/<h2\b/i', $html)) {
+            return preg_replace('/<(\/?)h3\b/i', '<$1h2', $html);
+        }
+
+        return $html;
+    }
+
     public function returns(Request $request)
     {
         return $this->legalPage($request, 'returns');
@@ -659,6 +672,8 @@ class PrerenderController extends Controller
             'type' => 'website',
             'products' => $this->productCards($products, $isArabic),
             'productListTitle' => $isArabic ? 'المنتجات' : 'Products',
+            'guide' => $isArabic ? ($activeCategory?->selection_guide_ar ?: $activeCategory?->selection_guide) : $activeCategory?->selection_guide,
+            'guides' => $activeCategory?->related_links ?? [],
         ]);
     }
 

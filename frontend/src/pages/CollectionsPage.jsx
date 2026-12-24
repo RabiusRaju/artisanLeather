@@ -123,6 +123,11 @@ function ProductCard({ product, index }) {
           </h3>
           <div className="flex items-center justify-between mt-2">
             <p className="text-gold text-sm">{format(product.price)}</p>
+            <span className="text-xs text-white/70">
+              {product.cta_type === 'pre_order' ? (isAr ? 'بالطلب المسبق' : 'Pre-order')
+                : product.cta_type === 'sold_out' || !product.in_stock ? (isAr ? 'غير متوفر' : 'Out of stock')
+                  : (isAr ? 'متوفر' : 'In stock')}
+            </span>
             <span className="text-gold/0 group-hover:text-gold/60 text-lg transition-all duration-300 transform translate-x-2 group-hover:translate-x-0">→</span>
           </div>
         </div>
@@ -175,8 +180,9 @@ export default function CollectionsPage() {
   if (brandFilter)            apiParams.brand    = brandFilter
 
   const { products, loading } = useProducts(apiParams)
+  const available = p => p.in_stock && !['pre_order', 'sold_out'].includes(p.cta_type)
   const displayedProducts = sortBy === 'default'
-    ? [...products].sort((a, b) => Number(Boolean(b.in_stock)) - Number(Boolean(a.in_stock)))
+    ? [...products].sort((a, b) => Number(available(b)) - Number(available(a)))
     : products
 
   const activeCategory = categories.find(c => c.slug === category)
