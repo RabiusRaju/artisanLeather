@@ -68,6 +68,7 @@ export default function Footer() {
                   href={instagram}
                   target="_blank"
                   rel="noopener noreferrer"
+                  onClick={() => trackWhatsAppClick('footer')}
                   className="text-white/25 hover:text-gold transition-colors duration-300"
                   aria-label="Instagram"
                 >
@@ -141,6 +142,7 @@ export default function Footer() {
                   onClick={() => trackWhatsAppClick('footer_contact')}
                   target="_blank"
                   rel="noopener noreferrer"
+                  onClick={() => trackWhatsAppClick('footer_contact')}
                   className="hover:text-gold transition-colors duration-300"
                 >
                   +{waNumber}

@@ -76,6 +76,14 @@ class OrderForm
         ])
                     ->default('pending')
                     ->required(),
+                Select::make('payment_status')
+                    ->options([
+                        'unpaid' => 'Unpaid',
+                        'pending' => 'Pending Verification',
+                        'paid' => 'Paid — Confirmed Revenue',
+                        'refunded' => 'Refunded',
+                    ])
+                    ->default('unpaid'),
                 Textarea::make('admin_notes')
                     ->default(null)
                     ->columnSpanFull(),

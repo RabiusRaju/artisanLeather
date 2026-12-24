@@ -40,9 +40,9 @@ export default function Home() {
       availableLanguage: ['English', 'Arabic'],
     },
     sameAs: [
-      'https://www.instagram.com/artisanleatherom/',
-      'https://www.facebook.com/profile.php?id=61589675787875',
-    ],
+      s['social.instagram'],
+      s['social.facebook'],
+    ].filter(profile => /^https:\/\/(www\.)?(facebook|instagram)\.com\//i.test(profile)),
   }
 
   return (

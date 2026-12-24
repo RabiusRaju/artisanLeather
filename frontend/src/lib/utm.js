@@ -34,3 +34,12 @@ export function getUtmParams() {
     return {}
   }
 }
+
+export function clearUtmParams() {
+  if (typeof window === 'undefined') return
+  try {
+    localStorage.removeItem(STORAGE_KEY)
+  } catch {
+    // localStorage unavailable
+  }
+}

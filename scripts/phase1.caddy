@@ -1,0 +1,35 @@
+@legalCrawler {
+    path /returns /privacy /terms
+    header_regexp User-Agent (?i)(Googlebot|bingbot|Applebot|facebookexternalhit|Facebot|Twitterbot|LinkedInBot|WhatsApp|TelegramBot|Slackbot|Discordbot|Pinterest|vkShare|SkypeUriPreview)
+}
+handle @legalCrawler {
+    rewrite * /prerender{uri}
+    reverse_proxy https://api.artisanleatherom.com {
+        header_up Host api.artisanleatherom.com
+        header_down Cache-Control "private, no-store"
+        header_down +Vary User-Agent
+    }
+}
+@resource path_regexp resource ^/(product|blog|collections)/([^/]+)/?$
+handle @resource {
+    route {
+        forward_auth https://api.artisanleatherom.com {
+            uri /route-check/{re.resource.1}/{re.resource.2}
+            header_up Host api.artisanleatherom.com
+            header_up -Cookie
+            header_up -Authorization
+        }
+        header Cache-Control "private, no-store"
+        rewrite * /index.html
+        file_server
+    }
+}
+@known path / /about /contact /collections /blog /track /track/* /privacy /terms /returns /cart /checkout /order-confirmation /login /register /account /wishlist /survey/* /share/*
+handle @known {
+    header Cache-Control "private, no-store"
+    rewrite * /index.html
+    file_server
+}
+handle {
+    file_server
+}

@@ -37,6 +37,10 @@ function normalizedItem(item, quantity = item?.quantity ?? 1) {
   }
 }
 
+export function ecommerceItems(items = []) {
+  return items.map((item) => normalizedItem(item))
+}
+
 function metaContents(items) {
   return items.map((item) => ({ id: item.item_id, quantity: item.quantity, item_price: item.price }))
 }
@@ -312,6 +316,26 @@ export function trackOrderSubmitted({ orderId, value, items = [], currency = DEF
   }, { eventID: eventId || `submit-order-${orderId}` })
 }
 
+export function trackSubmitOrder({ orderId, value, items = [], currency = DEFAULT_CURRENCY, paymentMethod }) {
+  trackOrderSubmitted({ orderId, value, items, currency, paymentType: paymentMethod })
+}
+
+export function trackPreorderRequest({ orderId, value, items = [], currency = DEFAULT_CURRENCY }) {
+  const normalized = items.map((item) => normalizedItem(item))
+  const code = normalizeCurrency(currency)
+  const numericValue = Number.parseFloat(value) || 0
+  sendGoogle('preorder_request', {
+    transaction_id: String(orderId), currency: code, value: numericValue, items: normalized,
+  })
+  sendMeta('track', 'Lead', { content_name: 'preorder_request', value: numericValue, currency: code })
+}
+
+export function trackProductEnquiry({ productId, productName, source }) {
+  const params = { item_id: String(productId), item_name: productName, enquiry_source: source }
+  sendGoogle('product_enquiry', params)
+  sendMeta('trackCustom', 'ProductEnquiry', params)
+}
+
 export function trackPurchase({ orderId, value, items = [], currency = DEFAULT_CURRENCY, eventId, confirmedRevenue = false }) {
   if (!confirmedRevenue || !orderId || !eventId || typeof window === 'undefined') return false
   const guardKey = `al_tracked_purchase_${orderId}`
@@ -335,11 +359,11 @@ export function trackSearch(searchTerm) {
   sendMeta('track', 'Search', { search_string: term })
 }
 
-export function trackWhatsAppClick(source, product = null) {
+export function trackWhatsAppClick(source, context = null) {
   const params = {
     contact_method: 'whatsapp',
     link_source: source,
-    ...(product ? { item_id: String(product.id), item_name: product.name } : {}),
+    ...(context?.id ? { item_id: String(context.id), item_name: context.name } : (context || {})),
   }
   sendGoogle('whatsapp_click', params)
   const eventId = createTrackingEventId('contact')

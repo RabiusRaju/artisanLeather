@@ -282,7 +282,7 @@ export default function BlogPostPage() {
             prose-li:text-white/65
             prose-blockquote:border-gold/40 prose-blockquote:text-white/50 prose-blockquote:italic
             prose-hr:border-gold/20"
-          dangerouslySetInnerHTML={{ __html: normalizeArticleHeadings(post.content) }}
+          dangerouslySetInnerHTML={{ __html: normalizeArticleHeadings(post.content, post.slug, i18n.language.split('-')[0]) }}
         />
 
         {/* Tags */}

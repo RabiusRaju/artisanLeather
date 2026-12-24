@@ -205,7 +205,7 @@ export default function TrackOrderPage() {
               {/* WhatsApp support */}
               <div className="flex flex-col sm:flex-row gap-3">
                 <a href={`https://wa.me/${waNumber}?text=${waMsg}`} target="_blank" rel="noopener noreferrer"
-                  onClick={() => trackWhatsAppClick('order_tracking')}
+                  onClick={() => trackWhatsAppClick('order_tracking', { order_id: result.order_number })}
                   className="flex-1 flex items-center justify-center gap-2.5 py-3.5 border border-[#25D366]/50 text-[#25D366] text-[10px] tracking-[0.3em] uppercase hover:bg-[#25D366] hover:text-white transition-all duration-300">
                   <FaWhatsapp size={15} />
                   {isAr ? 'تواصل معنا عبر واتساب' : 'Chat on WhatsApp'}

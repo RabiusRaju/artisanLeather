@@ -1,0 +1,13 @@
+http://127.0.0.1:18991 {
+    bind 127.0.0.1
+    @internal path /prerender/privacy /prerender/terms /prerender/returns /route-check/*
+    handle @internal {
+        root * /var/www/artisanleather-staging/backend/public
+        rewrite * /index.php
+        php_fastcgi unix//run/php/php8.4-fpm.sock {
+            env HTTPS on
+            env REQUEST_URI {http.request.orig_uri}
+        }
+    }
+    respond 404
+}

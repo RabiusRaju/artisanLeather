@@ -11,6 +11,8 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
-Schedule::job(new SyncGoogleAnalyticsJob)->hourly();
-Schedule::job(new SyncSearchConsoleJob)->dailyAt('03:00');
+if (config('services.google.reporting_enabled')) {
+    Schedule::job(new SyncGoogleAnalyticsJob)->hourly();
+    Schedule::job(new SyncSearchConsoleJob)->dailyAt('03:00');
+}
 Schedule::job(new SyncNewsFeedsJob)->everySixHours();

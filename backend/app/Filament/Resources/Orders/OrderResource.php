@@ -327,6 +327,17 @@ class OrderResource extends Resource
                                     ->default('pending')
                                     ->required(),
 
+                                Select::make('payment_status')
+                                    ->label('Payment Status')
+                                    ->options([
+                                        'unpaid' => 'Unpaid',
+                                        'pending' => 'Pending Verification',
+                                        'paid' => 'Paid — Confirmed Revenue',
+                                        'refunded' => 'Refunded',
+                                    ])
+                                    ->default('unpaid')
+                                    ->helperText('Setting this to Paid sends one idempotent GA4 purchase event.'),
+
                                 TextInput::make('subtotal_omr')
                                     ->label('Order Total (OMR)')
                                     ->numeric()

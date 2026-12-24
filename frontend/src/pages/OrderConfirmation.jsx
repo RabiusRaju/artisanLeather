@@ -6,7 +6,7 @@ import { motion } from 'framer-motion'
 import { HiCheckCircle } from 'react-icons/hi'
 import { FaWhatsapp, FaInstagram } from 'react-icons/fa'
 import { useCurrency } from '../context/CurrencyContext'
-import { trackLead, trackOrderSubmitted, trackWhatsAppClick } from '../lib/tracking'
+import { trackOrderSubmitted, trackPreorderRequest, trackWhatsAppClick } from '../lib/tracking'
 import { DEFAULT_WHATSAPP_NUMBER, normalizePhoneNumber } from '../lib/contact'
 
 const paymentLabels = {
@@ -28,7 +28,12 @@ export default function OrderConfirmation() {
     if (sessionStorage.getItem(guardKey)) return
     sessionStorage.setItem(guardKey, '1')
     if (state.payment === 'pending_confirmation') {
-      trackLead('preorder_request')
+      trackPreorderRequest({
+        orderId: state.orderNum,
+        value: state.trackingTotal ?? state.total,
+        currency: state.trackingCurrency || 'OMR',
+        items: state.items || [],
+      })
     }
     trackOrderSubmitted({
       orderId: state.orderNum,

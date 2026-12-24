@@ -6,7 +6,10 @@ import {
   trackAddToCart,
   trackInitiateCheckout,
   trackPageView,
+  trackPreorderRequest,
+  trackProductEnquiry,
   trackPurchase,
+  trackWhatsAppClick,
 } from '../src/lib/tracking.js'
 import { metaTestSessionHeaders } from '../src/services/api.js'
 
@@ -160,4 +163,16 @@ test('persists confirmed purchase idempotency by transaction ID', () => {
   assert.equal(googleCalls.length, 1)
   assert.equal(metaCalls.length, 1)
   assert.equal(metaCalls[0][3].eventID, 'purchase-AL-2026-12345')
+})
+
+test('preserves dev conversion events without customer personal data', () => {
+  const { googleCalls, metaCalls } = installWindow()
+  trackProductEnquiry({ productId: 7, productName: 'Wallet', source: 'primary_cta' })
+  trackWhatsAppClick('cart_order', { cart_value: 20, item_count: 1 })
+  trackPreorderRequest({ orderId: 'AL-2', value: 30, items: [{ id: 8, name: 'Bag', price: 30 }] })
+
+  assert.deepEqual(googleCalls.map((call) => call[1]), ['product_enquiry', 'whatsapp_click', 'preorder_request'])
+  assert.deepEqual(metaCalls.map((call) => call[1]), ['ProductEnquiry', 'Contact', 'Lead'])
+  assert.equal(JSON.stringify({ googleCalls, metaCalls }).includes('email'), false)
+  assert.equal(JSON.stringify({ googleCalls, metaCalls }).includes('phone'), false)
 })

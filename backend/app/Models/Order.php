@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Jobs\Analytics\SendConfirmedPurchaseToGa4Job;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Spatie\Activitylog\Support\LogOptions;
@@ -18,6 +19,8 @@ class Order extends Model
         'subtotal_omr', 'total_omr', 'status', 'admin_notes',
         'coupon_code', 'discount_amount',
         'utm_source', 'utm_medium', 'utm_campaign',
+        'utm_term', 'utm_content', 'gclid', 'fbclid',
+        'payment_status', 'revenue_confirmed_at', 'purchase_tracked_at',
     ];
 
     protected $casts = [
@@ -25,7 +28,25 @@ class Order extends Model
         'subtotal_omr'     => 'decimal:3',
         'total_omr'        => 'decimal:3',
         'discount_amount'  => 'decimal:3',
+        'revenue_confirmed_at' => 'datetime',
+        'purchase_tracked_at' => 'datetime',
     ];
+
+    protected static function booted(): void
+    {
+        static::updated(function (Order $order): void {
+            if ($order->wasChanged('payment_status')
+                && $order->payment_status === 'paid'
+                && $order->purchase_tracked_at === null) {
+                if ($order->revenue_confirmed_at === null) {
+                    $order->revenue_confirmed_at = now();
+                    $order->saveQuietly();
+                }
+
+                SendConfirmedPurchaseToGa4Job::dispatch($order->id)->afterCommit();
+            }
+        });
+    }
 
     public function items(): HasMany
     {

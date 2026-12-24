@@ -2,6 +2,7 @@
 
 namespace App\Services\Analytics;
 
+use App\Services\Google\GoogleCredentialsFactory;
 use Carbon\Carbon;
 use Google\Client;
 use Google\Service\SearchConsole;
@@ -13,11 +14,12 @@ class SearchConsoleService
 
     protected string $siteUrl;
 
-    public function __construct()
+    public function __construct(GoogleCredentialsFactory $credentials)
     {
-        $client = new Client();
-        $client->setAuthConfig(config('services.google.credentials_path'));
-        $client->addScope(SearchConsole::WEBMASTERS_READONLY);
+        $client = new Client([
+            'credentials' => $credentials->make(),
+            'scopes' => [SearchConsole::WEBMASTERS_READONLY],
+        ]);
 
         $this->service = new SearchConsole($client);
         $this->siteUrl = config('services.google.search_console_site_url');

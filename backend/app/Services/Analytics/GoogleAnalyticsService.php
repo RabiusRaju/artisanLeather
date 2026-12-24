@@ -2,6 +2,7 @@
 
 namespace App\Services\Analytics;
 
+use App\Services\Google\GoogleCredentialsFactory;
 use Carbon\Carbon;
 use Google\Analytics\Data\V1beta\Client\BetaAnalyticsDataClient;
 use Google\Analytics\Data\V1beta\DateRange;
@@ -10,6 +11,7 @@ use Google\Analytics\Data\V1beta\Metric;
 use Google\Analytics\Data\V1beta\OrderBy;
 use Google\Analytics\Data\V1beta\OrderBy\MetricOrderBy;
 use Google\Analytics\Data\V1beta\RunReportRequest;
+use Google\Analytics\Data\V1beta\RunReportResponse;
 
 class GoogleAnalyticsService
 {
@@ -17,22 +19,22 @@ class GoogleAnalyticsService
 
     protected string $property;
 
-    public function __construct()
+    public function __construct(GoogleCredentialsFactory $credentials)
     {
         $this->client = new BetaAnalyticsDataClient([
-            'credentials' => config('services.google.credentials_path'),
+            'credentials' => $credentials->make(),
         ]);
 
-        $this->property = 'properties/' . config('services.google.ga4_property_id');
+        $this->property = 'properties/'.config('services.google.ga4_property_id');
     }
 
     public function getDailySummary(Carbon $from, Carbon $to): array
     {
         $response = $this->client->runReport(new RunReportRequest([
             'property' => $this->property,
-            'dateRanges' => [new DateRange([
-                'startDate' => $from->toDateString(),
-                'endDate' => $to->toDateString(),
+            'date_ranges' => [new DateRange([
+                'start_date' => $from->toDateString(),
+                'end_date' => $to->toDateString(),
             ])],
             'dimensions' => [new Dimension(['name' => 'date'])],
             'metrics' => [
@@ -64,9 +66,9 @@ class GoogleAnalyticsService
     {
         $response = $this->client->runReport(new RunReportRequest([
             'property' => $this->property,
-            'dateRanges' => [new DateRange([
-                'startDate' => $from->toDateString(),
-                'endDate' => $to->toDateString(),
+            'date_ranges' => [new DateRange([
+                'start_date' => $from->toDateString(),
+                'end_date' => $to->toDateString(),
             ])],
             'dimensions' => [
                 new Dimension(['name' => 'date']),
@@ -79,7 +81,7 @@ class GoogleAnalyticsService
                 new Metric(['name' => 'averageSessionDuration']),
                 new Metric(['name' => 'conversions']),
             ],
-            'orderBys' => [new OrderBy([
+            'order_bys' => [new OrderBy([
                 'metric' => new MetricOrderBy(['metric_name' => 'screenPageViews']),
                 'desc' => true,
             ])],
@@ -103,9 +105,9 @@ class GoogleAnalyticsService
     {
         $response = $this->client->runReport(new RunReportRequest([
             'property' => $this->property,
-            'dateRanges' => [new DateRange([
-                'startDate' => $from->toDateString(),
-                'endDate' => $to->toDateString(),
+            'date_ranges' => [new DateRange([
+                'start_date' => $from->toDateString(),
+                'end_date' => $to->toDateString(),
             ])],
             'dimensions' => [
                 new Dimension(['name' => 'date']),
@@ -131,9 +133,9 @@ class GoogleAnalyticsService
     {
         $response = $this->client->runReport(new RunReportRequest([
             'property' => $this->property,
-            'dateRanges' => [new DateRange([
-                'startDate' => $from->toDateString(),
-                'endDate' => $to->toDateString(),
+            'date_ranges' => [new DateRange([
+                'start_date' => $from->toDateString(),
+                'end_date' => $to->toDateString(),
             ])],
             'dimensions' => [
                 new Dimension(['name' => 'date']),
@@ -155,7 +157,7 @@ class GoogleAnalyticsService
         });
     }
 
-    protected function mapRows(\Google\Analytics\Data\V1beta\RunReportResponse $response, callable $mapper): array
+    protected function mapRows(RunReportResponse $response, callable $mapper): array
     {
         $rows = [];
 

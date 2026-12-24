@@ -332,7 +332,7 @@ export default function CartPage() {
                   href={`https://wa.me/${waNumber}?text=${waMessage}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  onClick={() => trackWhatsAppClick('cart')}
+                  onClick={() => trackWhatsAppClick('cart_order', { cart_value: total, item_count: items.length })}
                   className="w-full py-3.5 border border-[#25D366]/50 text-[#25D366] text-[10px] tracking-[0.3em] uppercase flex items-center justify-center gap-2 hover:bg-[#25D366] hover:text-white hover:border-[#25D366] transition-all duration-300"
                 >
                   <FaWhatsapp size={13} /> Order via WhatsApp

@@ -48,9 +48,16 @@ return [
     ],
 
     'google' => [
+        'auth_mode' => env('GOOGLE_AUTH_MODE', 'service_account'),
         'credentials_path' => env('GOOGLE_APPLICATION_CREDENTIALS'),
+        'oauth_credentials_path' => env('GOOGLE_OAUTH_CREDENTIALS_PATH'),
         'ga4_property_id' => env('GA4_PROPERTY_ID'),
         'search_console_site_url' => env('SEARCH_CONSOLE_SITE_URL'),
+        'reporting_enabled' => env('GOOGLE_REPORTING_ENABLED', false),
+        'ga4_measurement_id' => env('GA4_MEASUREMENT_ID'),
+        'ga4_api_secret' => env('GA4_API_SECRET'),
+        'ga4_measurement_enabled' => env('GA4_MEASUREMENT_ENABLED', false),
+        'allow_non_production_measurement' => env('GA4_ALLOW_NON_PRODUCTION_EVENTS', false),
     ],
 
     'meta_capi' => [

@@ -8,6 +8,7 @@ use App\Models\Analytics\AnalyticsDevice;
 use App\Models\Analytics\AnalyticsTopPage;
 use App\Models\Setting;
 use App\Services\Analytics\GoogleAnalyticsService;
+use App\Services\Google\GoogleAuthErrorSanitizer;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -23,8 +24,13 @@ class SyncGoogleAnalyticsJob implements ShouldQueue
 
     public int $tries = 3;
 
-    public function handle(GoogleAnalyticsService $ga): void
+    public function handle(): void
     {
+        if (! config('services.google.reporting_enabled')) {
+            return;
+        }
+
+        $ga = app(GoogleAnalyticsService::class);
         $from = Carbon::yesterday();
         $to = Carbon::today();
 
@@ -56,8 +62,9 @@ class SyncGoogleAnalyticsJob implements ShouldQueue
             Setting::set('analytics.ga4_last_sync', now()->toDateTimeString());
             Setting::set('analytics.ga4_last_error', null);
         } catch (Throwable $e) {
-            Log::channel('analytics')->error('GA4 sync failed: ' . $e->getMessage());
-            Setting::set('analytics.ga4_last_error', $e->getMessage());
+            $message = GoogleAuthErrorSanitizer::message($e);
+            Log::channel('analytics')->error($message, ['exception' => $e::class]);
+            Setting::set('analytics.ga4_last_error', $message);
 
             throw $e;
         }
