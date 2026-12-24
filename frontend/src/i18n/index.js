@@ -3,7 +3,7 @@ import { initReactI18next } from 'react-i18next'
 import LanguageDetector from 'i18next-browser-languagedetector'
 import en from './locales/en.json'
 import ar from './locales/ar.json'
-import bn from './locales/bn.json'
+import { storefrontLanguage } from './storefrontLanguage.js'
 
 i18n
   .use(LanguageDetector)
@@ -12,12 +12,12 @@ i18n
     resources: {
       en: { translation: en },
       ar: { translation: ar },
-      bn: { translation: bn },
     },
     fallbackLng: 'en',
-    supportedLngs: ['en', 'ar', 'bn'],
+    supportedLngs: ['en', 'ar'],
     detection: {
-      order: ['querystring', 'localStorage', 'navigator'],
+      order: ['querystring', 'localStorage'],
+      convertDetectedLanguage: storefrontLanguage,
       lookupQuerystring: 'lang',
       caches: ['localStorage'],
     },

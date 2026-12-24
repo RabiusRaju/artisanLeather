@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { useSetting } from '../hooks/useSettings'
 import { useLegalPage } from '../hooks/useLegalPage'
 import { motion } from 'framer-motion'
@@ -18,11 +19,13 @@ function Section({ title, children }) {
 export default function PrivacyPage() {
   const email   = useSetting('business.email', '')
   const address = useSetting('business.address', '')
+  const { i18n } = useTranslation()
+  const isAr = i18n.language?.startsWith('ar')
   const { title, lastUpdated, sections, loading } = useLegalPage('privacy')
 
   return (
     <div className="min-h-screen bg-dark">
-      <SEO title="Privacy Policy" description="How Artisan Leather collects, uses and protects your personal information." url="/privacy" noIndex />
+      <SEO title={title || (isAr ? 'سياسة الخصوصية' : 'Privacy Policy')} description={isAr ? 'كيف تجمع أرتيزان ليذر معلوماتك الشخصية وتستخدمها وتحميها.' : 'How Artisan Leather collects, uses and protects your personal information.'} url="/privacy" noIndex />
 
       <section className="pt-36 pb-12 px-6 lg:px-12 border-b border-gold/10 bg-dark-100">
         <div className="max-w-4xl mx-auto">

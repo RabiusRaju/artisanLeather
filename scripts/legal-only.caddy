@@ -1,0 +1,19 @@
+artisanleatherom.com {
+    @legalBot {
+        path /returns /privacy /terms /returns/ /privacy/ /terms/
+        header_regexp User-Agent (?i)(Googlebot|bingbot|Applebot|facebookexternalhit|Facebot|Twitterbot|LinkedInBot|WhatsApp|TelegramBot|Slackbot|Discordbot|Pinterest|vkShare|SkypeUriPreview|OAI-SearchBot|ChatGPT-User|Claude-SearchBot|PerplexityBot)
+    }
+    handle @legalBot {
+        route {
+            uri strip_suffix /
+            rewrite * /prerender{uri}
+            reverse_proxy https://api.artisanleatherom.com {
+                header_up Host api.artisanleatherom.com
+                header_up -Cookie
+                header_up -Authorization
+                header_down Cache-Control "private, no-store"
+                header_down +Vary User-Agent
+            }
+        }
+    }
+}

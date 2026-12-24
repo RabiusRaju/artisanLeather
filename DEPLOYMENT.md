@@ -2,9 +2,23 @@
 
 ## Server setup (already done)
 
-- **VPS**: Hostinger KVM 1, Ubuntu 24.04, IP `69.62.78.34`
+### Production storefront fallback proposal (not installed)
+
+Only after reviewing the active production server configuration, replace the
+storefront SPA catch-all inside its ordered route with
+`import /etc/caddy/main-storefront-fallback.caddy` (source: scripts/main-storefront-fallback.caddy).
+Retain TLS, site root, compression, security headers, asset, sitemap, robots,
+API and existing public crawler handlers ahead of it. Exclude legal routes
+from any earlier shell fallback. Do not apply to the API/admin host.
+Confirm AL_PUBLIC_UPSTREAM is unset and the API serves /route-check with
+204 for existing and 404 for absent resources. Only 204 serves index.html.
+Validate the entire candidate before an approved reload. Do not cache the SPA
+shell separately from its User-Agent variant. Never match private URLs as bots.
+Do not enable deployments while checkout without analytics consent fails.
+
+- Confirm privately with the production operator.
 - **Stack installed**: PHP 8.3 (+ extensions), MySQL, Composer, Node.js 22, Caddy
-- **Database**: `artisan_leather` / user `artisan_user` (MySQL, localhost)
+- Confirm privately with the production operator.
 - **App directories**:
   - `/var/www/artisanleather/backend` — Laravel app (rsynced by CI)
   - `/var/www/artisanleather/frontend` — React static build (rsynced by CI)
@@ -14,21 +28,13 @@
   - `artisanleatherom.com` / `www.artisanleatherom.com` → serves `frontend/` (SPA fallback to `index.html`)
   - `api.artisanleatherom.com` → serves `backend/public` via PHP-FPM
 - **DNS**: A records for `@`, `www`, `api` all point to `69.62.78.34`
-- **Deploy SSH key**: dedicated ed25519 keypair (`artisan_deploy_key`) added to `root`'s
+- Confirm privately with the production operator.
   `~/.ssh/authorized_keys`, used only by GitHub Actions (separate from your personal access —
   revocable independently)
 
-## Two GitHub Actions workflows
-
-- `.github/workflows/deploy-frontend.yml` — builds the React app (`npm run build` with
-  `VITE_API_BASE_URL` baked in), rsyncs `frontend/dist/` over SSH to `/var/www/artisanleather/frontend`
-- `.github/workflows/deploy-backend.yml` — runs `composer install --no-dev`, rsyncs the Laravel
-  app over SSH to `/var/www/artisanleather/backend` (excluding `.env` and runtime storage dirs),
-  then SSHes in to run `migrate --force`, `config:cache`, `route:cache`, `view:cache`,
-  `filament:optimize`, `storage:link`, `queue:restart`
-
-Both trigger on push to `main` (only when their folder changes) and can be run manually from the
-GitHub **Actions** tab (`workflow_dispatch`).
+## One production workflow
+Every push to main triggers deploy-production.yml. No path filters, manual dispatch or split jobs. Superseded pushes stop before connecting. The release lock covers backend build/test, production schema check, private backup verification, the single pinned additive migration if absent, backend activation then frontend assets and index last. No broad migrations, destructive sync, worker commands or tracking activation.
+See PRODUCTION-DEPLOYMENT-CHECKLIST.md before pushing. A failed release must not be bypassed by rerunning old workflow definitions. No manual frontend-only release.
 
 ## Staging deployment
 
@@ -66,25 +72,14 @@ Go to **GitHub repo → Settings → Secrets and variables → Actions → New r
 | Secret | Value |
 |---|---|
 | `VITE_API_BASE_URL` | `https://api.artisanleatherom.com/api/v1` |
-| `HOSTINGER_SSH_HOST` | `69.62.78.34` |
+| `HOSTINGER_SSH_HOST` | Approved production hostname |
 | `HOSTINGER_SSH_PORT` | `22` |
-| `HOSTINGER_SSH_USERNAME` | `root` |
+| `HOSTINGER_SSH_USERNAME` | Restricted production login |
 | `HOSTINGER_SSH_PRIVATE_KEY` | full contents of `artisan_deploy_key` (the **private** key, including `-----BEGIN/END-----` lines) |
-| `HOSTINGER_BACKEND_REMOTE_DIR` | `/var/www/artisanleather/backend` |
-| `HOSTINGER_FRONTEND_REMOTE_DIR` | `/var/www/artisanleather/frontend` |
+| `HOSTINGER_KNOWN_HOSTS` | Verified OpenSSH host key entry, pinned independently; use [host]:port for nonstandard ports. |
 
-## First deploy
-
-1. Add all the secrets above.
-2. Push to `main` (or trigger both workflows manually from the **Actions** tab).
-3. Watch the run logs:
-   - Frontend job: `npm ci` → `npm run build` → rsync `dist/` to the server
-   - Backend job: `composer install --no-dev` → rsync app → SSH in and run
-     `migrate --force`, cache commands, `storage:link`, `queue:restart`
-4. Visit `https://api.artisanleatherom.com/admin` to confirm the Filament panel loads
-   (Caddy auto-provisions the SSL cert on first request — may take a few seconds).
-5. Visit `https://artisanleatherom.com` to confirm the storefront loads and can reach the
-   API (check browser DevTools → Network tab for failed CORS / 404s on `/api/v1/...`).
+## First push
+Read PRODUCTION-DEPLOYMENT-CHECKLIST.md and PRODUCTION-ROLLBACK-PLAN.md. Verify trusted SSH identity, PHP CLI and FPM versions, storage links, server lock directory, disposable restore, approved release and rollback tests and root-owned recovery gate first. Deployment paths are fixed, not runner-selected. After approval only, a normal main push triggers one release. Inspect the matching SHA in Actions. Do not use manual legacy jobs. Verify admin, public pages, both locales and protected data without submitting a live order.
 
 ## Notes
 

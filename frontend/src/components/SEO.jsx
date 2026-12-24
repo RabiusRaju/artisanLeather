@@ -11,6 +11,7 @@ export default function SEO({
   title,
   description = DEFAULT_DESC,
   image       = DEFAULT_IMG,
+  imageAlt,
   url,
   type        = 'website',
   noIndex     = false,
@@ -40,6 +41,7 @@ export default function SEO({
       <meta property="og:title"       content={fullTitle} />
       <meta property="og:description" content={description} />
       <meta property="og:image"       content={image} />
+      {imageAlt && <meta property="og:image:alt" content={imageAlt} />}
       <meta property="og:url"         content={localizedUrls.canonical} />
       <meta property="og:site_name"   content={SITE_NAME} />
       <meta property="og:locale"      content={isArabic ? 'ar_OM' : 'en_OM'} />
@@ -49,6 +51,7 @@ export default function SEO({
       <meta name="twitter:title"       content={fullTitle} />
       <meta name="twitter:description" content={description} />
       <meta name="twitter:image"       content={image} />
+      {imageAlt && <meta name="twitter:image:alt" content={imageAlt} />}
 
       {/* Geo / region tags for Oman */}
       <meta name="geo.region"   content="OM" />

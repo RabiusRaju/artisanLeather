@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { useSetting } from '../hooks/useSettings'
 import { useLegalPage } from '../hooks/useLegalPage'
 import { motion } from 'framer-motion'
@@ -18,11 +19,13 @@ function Section({ title, children }) {
 export default function TermsPage() {
   const email = useSetting('business.email', '')
   const returnPolicy = useSetting('orders.return_policy', '')
+  const { i18n } = useTranslation()
+  const isAr = i18n.language?.startsWith('ar')
   const { title, lastUpdated, sections, loading } = useLegalPage('terms')
 
   return (
     <div className="min-h-screen bg-dark">
-      <SEO title="Terms of Service" description="The terms and conditions governing your use of the Artisan Leather website and orders." url="/terms" noIndex />
+      <SEO title={title || (isAr ? 'شروط الخدمة' : 'Terms of Service')} description={isAr ? 'الشروط والأحكام التي تحكم استخدامك لموقع أرتيزان ليذر وطلباتك.' : 'The terms and conditions governing your use of the Artisan Leather website and orders.'} url="/terms" noIndex />
 
       <section className="pt-36 pb-12 px-6 lg:px-12 border-b border-gold/10 bg-dark-100">
         <div className="max-w-4xl mx-auto">

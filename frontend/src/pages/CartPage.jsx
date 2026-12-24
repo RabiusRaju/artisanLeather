@@ -26,7 +26,7 @@ function CartItem({ item }) {
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, x: -40 }}
       transition={{ duration: 0.35 }}
-      className="flex gap-5 py-6 border-b border-white/7 group"
+      className="flex gap-2 sm:gap-5 py-6 border-b border-white/7 group"
     >
       {/* Thumbnail */}
       <Link to={`/product/${item.slug}`} className="flex-shrink-0">
@@ -65,14 +65,14 @@ function CartItem({ item }) {
           <button
             onClick={() => removeItem(key, { currency: currency.code, unitPrice: convert(item.price) })}
             className="text-white/20 hover:text-red-400 transition-colors duration-300 flex-shrink-0 p-1"
-            aria-label="Remove item"
+            aria-label={isAr ? 'حذف المنتج' : 'Remove item'}
           >
             <HiTrash size={16} />
           </button>
         </div>
 
         {/* Qty + Price */}
-        <div className="flex items-center justify-between mt-4">
+        <div className="flex flex-wrap gap-2 items-center justify-between mt-4">
           {/* Qty stepper */}
           <div className="flex items-center border border-white/10">
             <button
@@ -131,6 +131,8 @@ function EmptyCart() {
 }
 
 export default function CartPage() {
+  const { i18n } = useTranslation()
+  const isAr = i18n.language?.startsWith('ar')
   const { items, subtotal, clearCart, coupon, couponError, couponLoading, applyCoupon, removeCoupon, discount, total: cartTotal } = useCart()
   const { format, currency } = useCurrency()
   const navigate   = useNavigate()
@@ -190,11 +192,11 @@ export default function CartPage() {
             initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
           >
-            <p className="text-gold/60 tracking-[0.5em] uppercase text-[10px] mb-3">Review</p>
+            <p className="text-gold/60 tracking-[0.5em] uppercase text-[10px] mb-3">{isAr ? 'مراجعة' : 'Review'}</p>
             <h1 className="font-serif text-4xl md:text-5xl text-white font-light">
-              Your Cart
+              {isAr ? 'سلة التسوق' : 'Your Cart'}
               {items.length > 0 && (
-                <span className="text-white/25 text-2xl ml-4">({items.length} {items.length === 1 ? 'item' : 'items'})</span>
+                <span className="text-white/25 text-2xl ml-4">({items.length} {isAr ? 'منتج' : items.length === 1 ? 'item' : 'items'})</span>
               )}
             </h1>
           </motion.div>
@@ -205,7 +207,7 @@ export default function CartPage() {
         {items.length === 0 ? (
           <EmptyCart />
         ) : (
-          <div className="grid lg:grid-cols-3 gap-12 lg:gap-16 items-start">
+          <div className="grid grid-cols-1 lg:grid-cols-3 [overflow-wrap:anywhere] gap-12 lg:gap-16 items-start">
 
             {/* Cart items */}
             <div className="lg:col-span-2">
@@ -216,19 +218,19 @@ export default function CartPage() {
               </AnimatePresence>
 
               {/* Actions row */}
-              <div className="flex items-center justify-between mt-8 pt-6 border-t border-white/5">
+              <div className="flex flex-wrap gap-4 items-center justify-between mt-8 pt-6 border-t border-white/5">
                 <Link
                   to="/collections"
                   className="flex items-center gap-2 text-white/35 hover:text-gold text-[10px] tracking-[0.25em] uppercase transition-colors duration-300 group"
                 >
                   <HiArrowLeft size={12} className="group-hover:-translate-x-1 transition-transform duration-300" />
-                  Continue Shopping
+                  {isAr ? 'متابعة التسوق' : 'Continue Shopping'}
                 </Link>
                 <button
                   onClick={clearCart}
                   className="text-white/25 hover:text-red-400 text-[10px] tracking-[0.25em] uppercase transition-colors duration-300"
                 >
-                  Clear Cart
+                  {isAr ? 'إفراغ السلة' : 'Clear Cart'}
                 </button>
               </div>
             </div>
@@ -241,12 +243,12 @@ export default function CartPage() {
               className="lg:sticky lg:top-28"
             >
               <div className="border border-gold/15 p-7">
-                <h2 className="font-serif text-xl text-white mb-7">Order Summary</h2>
+                <h2 className="font-serif text-xl text-white mb-7">{isAr ? 'ملخص الطلب' : 'Order Summary'}</h2>
 
                 {/* Line items summary */}
                 <div className="space-y-3 mb-6">
                   {items.map((item) => (
-                    <div key={`${item.id}-${item.colorName}`} className="flex justify-between text-sm">
+                    <div key={`${item.id}-${item.colorName}`} className="flex flex-wrap justify-between gap-2 text-sm">
                       <span className="text-white/45 font-light truncate max-w-[65%]">
                         {item.name}
                         <span className="text-white/25"> × {item.quantity}</span>
@@ -277,7 +279,7 @@ export default function CartPage() {
                         type="text"
                         value={couponInput}
                         onChange={(e) => setCouponInput(e.target.value)}
-                        placeholder="Coupon code"
+                        placeholder={isAr ? 'رمز الخصم' : 'Coupon code'}
                         className="flex-1 min-w-0 bg-transparent border border-white/10 px-3 py-2.5 text-sm text-white placeholder:text-white/25 focus:border-gold/40 focus:outline-none uppercase tracking-wider"
                       />
                       <button
@@ -285,7 +287,7 @@ export default function CartPage() {
                         disabled={couponLoading}
                         className="px-4 py-2.5 border border-gold/40 text-gold text-[10px] tracking-[0.2em] uppercase hover:bg-gold hover:text-dark transition-all duration-300 disabled:opacity-50 flex-shrink-0"
                       >
-                        {couponLoading ? '…' : 'Apply'}
+                        {couponLoading ? '…' : isAr ? 'تطبيق' : 'Apply'}
                       </button>
                     </form>
                   )}
@@ -295,28 +297,28 @@ export default function CartPage() {
                 </div>
 
                 <div className="border-t border-white/8 pt-5 space-y-3 mb-6">
-                  <div className="flex justify-between text-sm">
-                    <span className="text-white/45">Subtotal</span>
+                  <div className="flex flex-wrap justify-between gap-2 text-sm">
+                    <span className="text-white/45">{isAr ? 'المجموع الفرعي' : 'Subtotal'}</span>
                     <span className="text-white/70">{format(subtotal)}</span>
                   </div>
                   {discount > 0 && (
-                    <div className="flex justify-between text-sm">
-                      <span className="text-white/45">Discount</span>
+                    <div className="flex flex-wrap justify-between gap-2 text-sm">
+                      <span className="text-white/45">{isAr ? 'الخصم' : 'Discount'}</span>
                       <span className="text-green-400">−{format(discount)}</span>
                     </div>
                   )}
-                  <div className="flex justify-between text-sm">
-                    <span className="text-white/45">Shipping</span>
-                    <span className="text-gold text-[10px] tracking-wider uppercase">Free</span>
+                  <div className="flex flex-wrap justify-between gap-2 text-sm">
+                    <span className="text-white/45">{isAr ? 'التوصيل' : 'Shipping'}</span>
+                    <span className="text-gold text-[10px] tracking-wider uppercase">{isAr ? 'تُحدّد الرسوم بشكل منفصل' : 'Confirmed separately'}</span>
                   </div>
                 </div>
 
                 <div className="border-t border-gold/20 pt-5 mb-8">
-                  <div className="flex justify-between items-baseline">
-                    <span className="text-white text-sm tracking-wide">Total</span>
+                  <div className="flex flex-wrap justify-between items-baseline gap-2">
+                    <span className="text-white text-sm tracking-wide">{isAr ? 'مجموع المنتجات' : 'Product Subtotal'}</span>
                     <span className="font-serif text-2xl text-gold">{format(total)}</span>
                   </div>
-                  <p className="text-white/25 text-[9px] mt-1.5">Inclusive of VAT where applicable</p>
+                  <p className="text-white/25 text-[9px] mt-1.5">{isAr ? 'شامل ضريبة القيمة المضافة عند انطباقها' : 'Inclusive of VAT where applicable'}</p>
                 </div>
 
                 {/* Checkout CTA */}
@@ -324,7 +326,7 @@ export default function CartPage() {
                   onClick={handleProceedToCheckout}
                   className="w-full py-4 bg-gold text-dark text-[10px] tracking-[0.35em] uppercase font-bold hover:bg-gold-300 active:scale-[0.99] transition-all duration-300 mb-3"
                 >
-                  Proceed to Checkout
+                  {isAr ? 'المتابعة لإتمام الطلب' : 'Proceed to Checkout'}
                 </button>
 
                 {/* WhatsApp order alternative */}
@@ -335,7 +337,7 @@ export default function CartPage() {
                   onClick={() => trackWhatsAppClick('cart_order', { cart_value: total, item_count: items.length })}
                   className="w-full py-3.5 border border-[#25D366]/50 text-[#25D366] text-[10px] tracking-[0.3em] uppercase flex items-center justify-center gap-2 hover:bg-[#25D366] hover:text-white hover:border-[#25D366] transition-all duration-300"
                 >
-                  <FaWhatsapp size={13} /> Order via WhatsApp
+                  <FaWhatsapp size={13} /> {isAr ? "الطلب عبر واتساب" : "Order via WhatsApp"}
                 </a>
 
                 {/* Trust signals */}

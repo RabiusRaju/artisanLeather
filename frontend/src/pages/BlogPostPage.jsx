@@ -9,6 +9,20 @@ import ShareButton from '../components/ShareButton'
 import { usePost } from '../hooks/usePost'
 import { usePosts } from '../hooks/usePosts'
 
+function wrapArticleTables(root) {
+  if (!root) return
+  for (const table of root.querySelectorAll('table')) {
+    if (table.parentElement.classList.contains('journal-scroll')) continue
+    const wrapper = document.createElement('div')
+    wrapper.className = 'journal-scroll'
+    wrapper.tabIndex = 0
+    wrapper.setAttribute('role', 'region')
+    wrapper.setAttribute('aria-label', table.caption?.textContent || (root.closest('[dir]')?.dir === 'rtl' ? 'جدول قابل للتمرير' : 'Scrollable table'))
+    table.before(wrapper)
+    wrapper.append(table)
+  }
+}
+
 const CATEGORY_KEYS = {
   '': 'blog.categoryAll',
   'care-guide': 'blog.categoryCareGuides',
@@ -166,7 +180,7 @@ export default function BlogPostPage() {
       logo: { '@type': 'ImageObject', url: 'https://artisanleatherom.com/logo.png' }
     },
     datePublished: post.published_at,
-    mainEntityOfPage: `https://artisanleatherom.com/blog/${post.slug}`,
+    mainEntityOfPage: `https://artisanleatherom.com/blog/${post.slug}${isAr ? '?lang=ar' : ''}`,
   }
 
   return (
@@ -176,6 +190,7 @@ export default function BlogPostPage() {
         title={seoTitle}
         description={seoDesc}
         image={post.featured_image || undefined}
+        imageAlt={post.featured_image ? post.featured_image_alt || post.title : undefined}
         url={`/blog/${post.slug}`}
         type="article"
       />
@@ -214,7 +229,7 @@ export default function BlogPostPage() {
           </motion.h1>
 
           <div className="flex items-center justify-between gap-4 flex-wrap">
-            <div className="flex items-center gap-4 text-[11px] text-white/30 tracking-wider">
+            <div className="flex min-w-0 max-w-full flex-wrap items-center gap-4 [overflow-wrap:anywhere] text-[11px] text-white/30 tracking-wider">
               <span>{post.author}</span>
               <span>·</span>
               <span>{date}</span>
@@ -223,7 +238,7 @@ export default function BlogPostPage() {
               {post.tags?.length > 0 && (
                 <>
                   <span>·</span>
-                  <div className="flex gap-2">
+                  <div className="flex min-w-0 max-w-full flex-wrap gap-2">
                     {post.tags.slice(0, 3).map(tag => (
                       <span key={tag} className="border border-white/10 px-2 py-0.5 text-[9px]">{tag}</span>
                     ))}
@@ -270,9 +285,10 @@ export default function BlogPostPage() {
       )}
 
       {/* Article content */}
-      <article className="max-w-3xl mx-auto px-6 lg:px-12 mt-12">
+      <article className="max-w-3xl min-w-0 [overflow-wrap:anywhere] mx-auto px-6 lg:px-12 mt-12">
         <div
-          className="prose prose-invert prose-lg max-w-none
+          ref={wrapArticleTables}
+          className="journal-body prose prose-invert prose-lg max-w-none
             prose-headings:font-serif prose-headings:text-white prose-headings:tracking-wide
             prose-h2:text-2xl md:prose-h2:text-3xl prose-h2:font-medium prose-h2:mt-14 prose-h2:mb-5 prose-h2:pb-4 prose-h2:border-b prose-h2:border-gold/20 first:prose-h2:mt-0
             prose-h3:text-xl md:prose-h3:text-2xl prose-h3:font-medium prose-h3:mt-10 prose-h3:mb-3
@@ -290,7 +306,7 @@ export default function BlogPostPage() {
           <div className="mt-12 pt-8 border-t border-white/8 flex flex-wrap gap-2">
             {post.tags.map(tag => (
               <span key={tag}
-                className="border border-white/10 text-white/40 px-3 py-1 text-[10px] tracking-[0.2em] uppercase">
+                className="max-w-full [overflow-wrap:anywhere] border border-white/10 text-white/40 px-3 py-1 text-[10px] tracking-[0.2em] uppercase">
                 {tag}
               </span>
             ))}

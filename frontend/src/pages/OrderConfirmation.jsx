@@ -121,7 +121,6 @@ export default function OrderConfirmation() {
           {isPreorderRequest
             ? 'No payment is due now. Our team will confirm availability, final details, delivery charge, total price, and timing before payment or production begins.'
             : 'Your order has been received and is being prepared.'}
-          {payment === 'bank' && ' Please complete the bank transfer to confirm shipment.'}
           {payment === 'cod'  && ' Our team will contact you to arrange delivery.'}
         </motion.p>
       </motion.div>

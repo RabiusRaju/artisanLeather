@@ -8,6 +8,10 @@ Disallow: /account
 Disallow: /login
 Disallow: /register
 Disallow: /order-confirmation
+Disallow: /share/
+Disallow: /survey/
+Disallow: /admin/
+Disallow: /wishlist
 
 # Sitemap
 Sitemap: https://artisanleatherom.com/sitemap.xml

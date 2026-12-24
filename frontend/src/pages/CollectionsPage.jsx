@@ -69,6 +69,15 @@ function ProductCard({ product, index }) {
           {firstImage && (
             <img
               src={firstImage}
+              loading={index < 2 ? 'eager' : 'lazy'}
+              decoding="async"
+              onError={event => {
+                const image = event.currentTarget
+                if (image.getAttribute('src') !== '/logo-icon-transparent.png') {
+                  image.src = '/logo-icon-transparent.png'
+                  image.alt = isAr ? 'صورة المنتج غير متاحة' : 'Product image unavailable'
+                }
+              }}
               alt={firstImageAlt}
               className="absolute inset-0 w-full h-full object-contain group-hover:scale-[1.02] transition-transform duration-700"
             />

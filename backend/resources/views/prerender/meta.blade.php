@@ -7,6 +7,9 @@
 <!doctype html>
 <html lang="{{ $language }}" dir="{{ $direction }}">
 <head>
+    @if (!empty($noIndex))
+    <meta name="robots" content="noindex,nofollow" />
+    @endif
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{{ $fullTitle }}</title>
@@ -29,6 +32,10 @@
     <meta property="og:title" content="{{ $fullTitle }}" />
     <meta property="og:description" content="{{ $description }}" />
     @if (!empty($image))<meta property="og:image" content="{{ $image }}" />@endif
+    @if (!empty($image) && !empty($coverAlt))
+    <meta property="og:image:alt" content="{{ $coverAlt }}" />
+    <meta name="twitter:image:alt" content="{{ $coverAlt }}" />
+    @endif
     <meta property="og:url" content="{{ $url }}" />
     <meta property="og:locale" content="{{ $language === 'ar' ? 'ar_OM' : 'en_OM' }}" />
     <meta name="twitter:card" content="summary_large_image" />

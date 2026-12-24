@@ -327,10 +327,6 @@
                     @endphp
                     {{ $paymentLabels[$order->payment_method] ?? $order->payment_method }}<br>
                     <span class="label">Currency</span> {{ $order->currency_code }}<br>
-                    @if($order->payment_method === 'bank')
-                        <span class="label">Bank</span> Bank Muscat<br>
-                        <span class="label">Account</span> 0123-4567890-001
-                    @endif
                 </p>
             </div>
         </div>
@@ -389,19 +385,6 @@
                 </tr>
             </table>
         </div>
-
-        <!-- ── Payment note for bank transfer ── -->
-        @if($order->payment_method === 'bank')
-        <div class="payment-box">
-            <h3>Bank Transfer Details</h3>
-            <p style="font-size:12px;line-height:1.8;">
-                Please transfer <strong>OMR {{ number_format($order->total_omr, 3) }}</strong> to:<br>
-                Bank: Bank Muscat &nbsp;·&nbsp; Account Name: Artisan Leather LLC<br>
-                Account No: 0123-4567890-001 &nbsp;·&nbsp; IBAN: OM12 1234 0000 0123 4567 890<br>
-                Reference: <strong>{{ $order->order_number }}</strong> or your phone number
-            </p>
-        </div>
-        @endif
 
         <!-- ── Footer ── -->
         <div class="footer">

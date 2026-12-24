@@ -40,9 +40,6 @@ Your order **{{ $order->order_number }}** has been received and is being prepare
 
 **Estimated Timing:** {{ $isPreorderRequest ? 'Confirmed with you before payment and production' : 'Normally 2–3 business days within Oman' }}
 
-@if($order->payment_method === 'bank')
-> **Bank Transfer Reminder:** Please transfer OMR {{ number_format($order->total_omr, 3) }} to complete your order.
-@endif
 
 <x-mail::button :url="'https://wa.me/' . $whatsappNumber . '?text=' . rawurlencode('Hello, I placed order ' . $order->order_number)">
 Track on WhatsApp

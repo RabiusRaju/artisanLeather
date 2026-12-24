@@ -1,0 +1,45 @@
+# Production storefront only. Import inside route, before SPA fallback,
+# after existing security, API, sitemap, robots and static asset handlers.
+@legalBot {
+    path /privacy /terms /returns /privacy/ /terms/ /returns/
+    header_regexp User-Agent (?i)(Googlebot|bingbot|Applebot|facebookexternalhit|Facebot|Twitterbot|LinkedInBot|WhatsApp|TelegramBot|Slackbot|Discordbot|Pinterest|vkShare|SkypeUriPreview|OAI-SearchBot|ChatGPT-User|Claude-SearchBot|PerplexityBot)
+}
+handle @legalBot {
+    uri strip_suffix /
+    rewrite * /prerender{uri}
+    reverse_proxy {$AL_PUBLIC_UPSTREAM:https://api.artisanleatherom.com} {
+        header_up Host api.artisanleatherom.com
+        header_up -Cookie
+        header_up -Authorization
+        header_down Cache-Control "private, no-store"
+        header_down +Vary User-Agent
+    }
+}
+@document path_regexp storefront ^/(product|blog|collections)/([^/]+)/?$
+handle @document {
+    route {
+        header Cache-Control "private, no-store"
+        reverse_proxy {$AL_PUBLIC_UPSTREAM:https://api.artisanleatherom.com} {
+            method GET
+            rewrite /route-check/{re.storefront.1}/{re.storefront.2}
+            header_up Host api.artisanleatherom.com
+            header_up -Cookie
+            header_up -Authorization
+            @valid status 204
+            handle_response @valid {
+                rewrite * /index.html
+                file_server
+            }
+        }
+    }
+}
+@shell path_regexp ^/((about|contact|collections|blog|track|privacy|terms|returns|cart|checkout|order-confirmation|login|register|account|wishlist)|(track|survey|share)/[^/]+)/?$|^/$
+handle @shell {
+    header Cache-Control "private, no-store"
+    header +Vary User-Agent
+    rewrite * /index.html
+    file_server
+}
+handle {
+    file_server
+}

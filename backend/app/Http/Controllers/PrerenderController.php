@@ -106,7 +106,7 @@ class PrerenderController extends Controller
         $bots = [
             'facebookexternalhit', 'Facebot', 'Twitterbot', 'LinkedInBot',
             'WhatsApp', 'TelegramBot', 'Slackbot', 'Discordbot', 'Pinterest',
-            'vkShare', 'SkypeUriPreview', 'Googlebot', 'bingbot', 'Applebot',
+            'vkShare', 'SkypeUriPreview', 'Googlebot', 'bingbot', 'Applebot', 'OAI-SearchBot', 'ChatGPT-User', 'Claude-SearchBot', 'PerplexityBot',
         ];
 
         foreach ($bots as $bot) {
@@ -168,7 +168,7 @@ class PrerenderController extends Controller
     // GET /prerender/blog/{slug}
     public function blogPost(Request $request, string $slug)
     {
-        $language = $this->language($request, true);
+        $language = $this->language($request);
         $isArabic = $language === 'ar';
         $isBangla = $language === 'bn';
         $urls = $this->commonViewData("/blog/{$slug}", $language);
@@ -209,7 +209,7 @@ class PrerenderController extends Controller
         $schema = json_encode([
             '@context' => 'https://schema.org',
             '@type' => 'Article',
-            'headline' => $title,
+            'headline' => ($isArabic ? $post->title_ar : ($isBangla ? $post->title_bn : null)) ?: $post->title,
             'description' => strip_tags($description),
             'image' => $image,
             'datePublished' => $post->published_at?->toIso8601String(),
@@ -228,7 +228,7 @@ class PrerenderController extends Controller
             'description' => $description,
             'image' => $image,
             'type' => 'article',
-            'coverAlt' => ($isArabic ? $post->featured_image_alt_ar : ($isBangla ? $post->featured_image_alt_bn : $post->featured_image_alt)) ?: $title,
+            'coverAlt' => ($isArabic ? $post->featured_image_alt_ar : ($isBangla ? $post->featured_image_alt_bn : null)) ?: ($post->featured_image_alt ?: $title),
             'schema' => $schema,
             'extraSchemas' => [$this->breadcrumbSchema([
                 ['name' => $isArabic ? 'الرئيسية' : 'Home', 'url' => self::SITE_URL.'/'.($isArabic ? '?lang=ar' : '')],
@@ -539,11 +539,11 @@ class PrerenderController extends Controller
         return view('prerender.meta', [
             ...$urls,
             'title' => $isArabic
-                ? ($settings['homepage.seo.meta_title_ar'] ?? 'منتجات جلد طبيعي مختارة بعناية في عُمان')
-                : ($settings['homepage.seo.meta_title'] ?? 'Luxury Leather Wallets, Bags & Accessories'),
+                ? (trim((string) ($settings['homepage.seo.meta_title_ar'] ?? '')) ?: 'محافظ وإكسسوارات جلدية في عُمان | أرتيزان ليذر')
+                : (trim((string) ($settings['homepage.seo.meta_title'] ?? '')) ?: 'Leather Wallets & Accessories in Oman | Artisan Leather'),
             'description' => $isArabic
-                ? ($settings['homepage.seo.meta_description_ar'] ?? 'اكتشف محافظ وحقائب وأحزمة وإكسسوارات من الجلد الطبيعي، مختارة بعناية من آرتيزان ليذر، علامة تجارية مقرها عُمان.')
-                : ($settings['homepage.seo.meta_description'] ?? 'Discover genuine leather wallets, bags, belts and accessories carefully selected by Artisan Leather, an Oman-based leather goods brand.'),
+                ? (trim((string) ($settings['homepage.seo.meta_description_ar'] ?? '')) ?: 'اكتشف محافظ وحقائب وأحزمة وإكسسوارات جلدية من أرتيزان ليذر، علامة تجارية مقرها عُمان. راجع صفحة كل منتج لمعرفة التوفر وتفاصيل التوصيل.')
+                : (trim((string) ($settings['homepage.seo.meta_description'] ?? '')) ?: 'Explore leather wallets, bags, belts and accessories from Artisan Leather, an Oman-based brand. Check individual product pages for availability and delivery details.'),
             'image' => 'https://artisanleatherom.com/og-image.jpg',
             'type' => 'website',
             'products' => $this->productCards($products, $isArabic),
@@ -703,9 +703,12 @@ class PrerenderController extends Controller
         return view('prerender.meta', [
             ...$urls,
             'title' => $title,
-            'description' => $isArabic
-                ? 'اطّلع على '.$title.' لدى أرتيزان ليذر.'
-                : 'Read the Artisan Leather '.$page->title.'.',
+            'noIndex' => $slug !== 'returns',
+            'description' => match ($slug) {
+                'privacy' => $isArabic ? 'كيف تجمع أرتيزان ليذر معلوماتك الشخصية وتستخدمها وتحميها.' : 'How Artisan Leather collects, uses and protects your personal information.',
+                'terms' => $isArabic ? 'الشروط والأحكام التي تحكم استخدامك لموقع أرتيزان ليذر وطلباتك.' : 'The terms and conditions governing your use of the Artisan Leather website and orders.',
+                'returns' => $isArabic ? 'اطّلع على سياسة الإرجاع والاستبدال لدى أرتيزان ليذر وشروط الأهلية وطريقة التواصل لطلب المساعدة.' : 'Read the Artisan Leather returns and exchanges policy, eligibility conditions and how to request assistance.',
+            },
             'image' => 'https://artisanleatherom.com/og-image.jpg',
             'type' => 'website',
             'bodyHtml' => $bodyHtml,

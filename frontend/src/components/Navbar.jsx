@@ -91,7 +91,7 @@ export default function Navbar() {
           </Link>
 
           {/* Desktop nav */}
-          <div className="hidden md:flex items-center gap-10">
+          <div className="hidden lg:flex items-center gap-10">
             {navLinks.map((link) => (
               <Link key={link.label} to={link.to}
                 className="text-xs tracking-[0.25em] uppercase text-white/60 hover:text-gold transition-colors duration-300">
@@ -133,7 +133,6 @@ export default function Navbar() {
                     {[
                       { code: 'en', label: 'English', native: 'English' },
                       { code: 'ar', label: 'Arabic',  native: 'عربي' },
-                      { code: 'bn', label: 'Bangla',  native: 'বাংলা' },
                     ].map((lang) => (
                       <button
                         key={lang.code}
@@ -214,7 +213,7 @@ export default function Navbar() {
             </Link>
 
             {/* Mobile menu toggle */}
-            <button className="md:hidden text-white/80 hover:text-gold transition-colors p-1"
+            <button className="lg:hidden text-white/80 hover:text-gold transition-colors p-1"
               type="button"
               aria-label={menuOpen ? 'Close menu' : 'Open menu'}
               aria-expanded={menuOpen}

@@ -41,7 +41,7 @@ export default function Footer() {
   return (
     <footer className="dark-section bg-dark border-t border-gold/10 pt-16 pb-10 px-6 lg:px-12" style={{ backgroundColor: '#120D05' }}>
       <div className="max-w-7xl mx-auto">
-        <div className="grid md:grid-cols-4 gap-12 mb-16">
+        <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-12 mb-16 [overflow-wrap:anywhere]">
           {/* Brand column */}
           <div className="md:col-span-1">
             <div className="flex items-center gap-3 mb-6">
@@ -173,14 +173,6 @@ export default function Footer() {
                     }`}
                   >
                     عربي
-                  </button>
-                  <button
-                    onClick={() => i18n.changeLanguage('bn')}
-                    className={`border px-3 py-1 text-[10px] tracking-wider transition-all duration-300 ${
-                      i18n.language === 'bn' ? 'border-gold/40 text-gold' : 'border-white/15 text-white/40 hover:border-gold/40 hover:text-gold'
-                    }`}
-                  >
-                    বাংলা
                   </button>
                 </div>
               </li>

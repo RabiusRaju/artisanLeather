@@ -4,6 +4,17 @@
 @tailwind components;
 @tailwind utilities;
 
+.journal-body :is(img, video, iframe, embed, object, figure, pre) {
+  max-inline-size: 100% !important;
+  box-sizing: border-box;
+  margin-inline: auto;
+}
+.journal-body :is(img, video) { block-size: auto !important; }
+.journal-body iframe[src*="youtube"] { inline-size: 100%; aspect-ratio: 16/9; height: auto; }
+.journal-body pre, .journal-scroll { overflow-x: auto; max-inline-size: 100%; }
+.journal-scroll table { min-inline-size: 100%; inline-size: max-content; }
+.journal-scroll :is(td, th) { max-inline-size: min(75vw, 32rem); white-space: normal; overflow-wrap: anywhere; }
+
 @layer base {
   * {
     box-sizing: border-box;

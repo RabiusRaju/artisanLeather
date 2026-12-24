@@ -1,6 +1,7 @@
 import { motion } from 'framer-motion'
 import { Link } from 'react-router-dom'
 import { useSetting } from '../hooks/useSettings'
+import { useTranslation } from 'react-i18next'
 
 function HeroLink({ to, className, children }) {
   const isExternal = /^https?:\/\//i.test(to)
@@ -21,6 +22,7 @@ function HeroLink({ to, className, children }) {
 }
 
 export default function Hero() {
+  const { i18n } = useTranslation()
   const eyebrow        = useSetting('hero.eyebrow')
   const headline       = useSetting('hero.headline')
   const headlineAccent = useSetting('hero.headline_accent')
@@ -32,7 +34,9 @@ export default function Hero() {
   const scrollLabel = useSetting('hero.scroll_label')
 
   if (!eyebrow && !headline && !headlineAccent && !subtitle && !ctaPrimary && !ctaSecondary) {
-    return null
+    return <section className="h-screen min-h-[700px] flex items-center justify-center bg-[#120D05]">
+      <h1 className="text-center font-serif text-3xl text-gold">{i18n.language.startsWith('ar') ? 'أرتيزان ليذر' : 'Artisan Leather'}</h1>
+    </section>
   }
 
   return (
@@ -69,6 +73,7 @@ export default function Hero() {
           </motion.p>
         )}
 
+        {!(headline || headlineAccent) && <h1 className="font-serif text-3xl text-gold">{i18n.language.startsWith('ar') ? 'أرتيزان ليذر' : 'Artisan Leather'}</h1>}
         {(headline || headlineAccent) && (
           <motion.h1
             initial={{ opacity: 0, y: 36 }}

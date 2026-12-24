@@ -158,8 +158,8 @@ function StarRating({ rating, size = 14, onSelect }) {
 
 function TrustStrip({ isAr }) {
   const items = isAr
-    ? ['جلد أصلي', 'دفع آمن', 'توصيل عُمان والخليج', 'دعم عبر واتساب']
-    : ['Genuine leather', 'Secure checkout', 'Oman & GCC delivery', 'WhatsApp support']
+    ? ['جلد أصلي', 'دفع آمن', 'تفاصيل التوصيل', 'دعم عبر واتساب']
+    : ['Genuine leather', 'Secure checkout', 'Delivery details', 'WhatsApp support']
 
   return (
     <div className="grid grid-cols-2 gap-2 mb-8">
@@ -669,7 +669,7 @@ export default function ProductPage() {
         <motion.nav
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
-          className="flex items-center gap-2 text-[10px] tracking-[0.2em] uppercase text-white/30"
+          className="flex flex-wrap min-w-0 [overflow-wrap:anywhere] items-center gap-2 text-[10px] tracking-[0.2em] uppercase text-white/30"
         >
           <Link to="/" className="hover:text-gold transition-colors">Home</Link>
           <span>/</span>
@@ -685,7 +685,7 @@ export default function ProductPage() {
 
       {/* ── Product layout ──────────────────────────────────── */}
       <div className="max-w-7xl mx-auto px-6 lg:px-12">
-        <div className="grid lg:grid-cols-2 gap-12 lg:gap-20 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-20 items-start [overflow-wrap:anywhere]">
 
           {/* LEFT — Image gallery */}
           <motion.div

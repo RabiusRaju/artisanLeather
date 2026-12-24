@@ -28,7 +28,7 @@ export default function ReturnPolicyPage() {
   return (
     <div className="min-h-screen bg-dark">
       <SEO
-        title={isAr ? 'الإرجاع والاستبدال' : 'Returns & Exchanges'}
+        title={title || (isAr ? 'الإرجاع والاستبدال' : 'Returns & Exchanges')}
         description={isAr
           ? 'اطّلع على سياسة الإرجاع والاستبدال لدى أرتيزان ليذر وشروط الأهلية وطريقة التواصل لطلب المساعدة.'
           : 'Read the Artisan Leather returns and exchanges policy, eligibility conditions and how to request assistance.'}
