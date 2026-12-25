@@ -19,12 +19,41 @@ final class ContentJsonImport
             $data['details'] = $data['bullet_points'];
         }
 
+        if (is_array($data['jacket'] ?? null) && isset($data['jacket']['mode']) && is_string($data['jacket']['mode'])) {
+            $data['cta_type'] = Jacket::MODES[$data['jacket']['mode']] ?? null;
+            $data['price'] ??= null;
+        }
         return $data;
     }
 
     public static function validateProduct(array $data, string $mode = 'replace', ?string $existingSlug = null): array
     {
         $errors = [];
+        if (array_intersect(['id','product_id','variant_id'],array_keys($data))) {
+            $errors[] = 'IDs cannot be imported.';
+        }
+        if (array_key_exists('size_guide_id',$data)) $errors[]='Use an inline guide in JSON; select a shared guide in the editor.';
+        if (isset($data['jacket']) && !$existingSlug && (!is_string($data['name'] ?? null) || blank($data['name']) || !is_string($data['slug'] ?? null) || blank($data['slug']))) $errors[]='Provide a name and slug.';
+        if (isset($data['jacket'],$data['sku']) && is_string($data['sku']) && \App\Models\Product::where('sku',$data['sku'])->when($existingSlug,fn($query)=>$query->where('slug','!=',$existingSlug))->exists()) $errors[]='Duplicate product SKU.';
+        if (isset($data['jacket']) && !$existingSlug && is_string($data['slug'] ?? null) && is_string($data['name'] ?? null) && \App\Models\Product::where('slug',$data['slug'])->orWhere('name',$data['name'])->exists()) $errors[]='Duplicate product name or slug.';
+        if (isset($data['jacket']) && $existingSlug && is_string($data['sku'] ?? null) && \App\Models\Product::where('slug',$existingSlug)->where('sku','!=',$data['sku'])->exists()) $errors[]='Parent SKU cannot change.';
+        if (array_key_exists('jacket',$data)) {
+            if (isset($data['sku']) && !is_string($data['sku'])) return ['Invalid product SKU.'];
+            if (!is_array($data['jacket'])) return ['jacket must be an object.'];
+            foreach (['variants','limits','guide.rows'] as $path) {
+                $rows=data_get($data['jacket'],$path);
+                if ($rows!==null && (!is_array($rows) || !array_is_list($rows))) return ["jacket.$path must be a list."];
+            }
+            if (!is_string($data['sku'] ?? null) || blank($data['sku'])) $errors[]='Include the parent SKU.';
+            try {
+                Jacket::check($data, $existingSlug ? \App\Models\Product::where('slug',$existingSlug)->first() : null);
+            } catch (\Illuminate\Validation\ValidationException $exception) {
+                $errors = array_merge($errors, array_merge(...array_values($exception->errors())));
+            }
+        } elseif (array_key_exists('price',$data) && ($data['cta_type'] ?? '')!=='enquire_only' && (!is_numeric($data['price']) || $data['price']<=0)) {
+            $errors[] = 'Purchasable price must be positive.';
+        }
+
 
         if (filled($existingSlug) && array_key_exists('slug', $data) && $data['slug'] !== $existingSlug) {
             $errors[] = "slug cannot replace the existing protected URL slug '{$existingSlug}'.";
@@ -170,7 +199,7 @@ final class ContentJsonImport
 
     public static function productFields(): array
     {
-        return ['name', 'name_ar', 'slug', 'sku', 'tagline', 'tagline_ar', 'tags', 'tags_ar', 'description', 'description_ar', 'story_title', 'story_title_ar', 'story_body', 'story_body_ar', 'material', 'material_ar', 'leather_type', 'leather_type_ar', 'origin', 'origin_ar', 'care', 'care_ar', 'shipping', 'shipping_ar', 'price', 'cta_type', 'cta_label', 'cta_label_ar', 'cta_note', 'cta_note_ar', 'youtube_video_url', 'dimensions', 'dimensions_ar', 'meta_title', 'meta_description', 'meta_title_ar', 'meta_description_ar', 'details', 'colors', 'specifications', 'faqs'];
+        return ['jacket','size_guide_id','name', 'name_ar', 'slug', 'sku', 'tagline', 'tagline_ar', 'tags', 'tags_ar', 'description', 'description_ar', 'story_title', 'story_title_ar', 'story_body', 'story_body_ar', 'material', 'material_ar', 'leather_type', 'leather_type_ar', 'origin', 'origin_ar', 'care', 'care_ar', 'shipping', 'shipping_ar', 'price', 'cta_type', 'cta_label', 'cta_label_ar', 'cta_note', 'cta_note_ar', 'youtube_video_url', 'dimensions', 'dimensions_ar', 'meta_title', 'meta_description', 'meta_title_ar', 'meta_description_ar', 'details', 'colors', 'specifications', 'faqs'];
     }
 
     public static function postFields(): array

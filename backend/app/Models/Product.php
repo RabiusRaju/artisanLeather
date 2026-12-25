@@ -52,6 +52,7 @@ class Product extends Model
     use HasProtectedSlug, LogsActivity;
 
     protected $fillable = [
+        'jacket','size_guide_id',
         'category_id', 'brand_id', 'name', 'name_ar', 'slug', 'tagline', 'tagline_ar', 'tags', 'tags_ar',
         'description', 'description_ar', 'story_title', 'story_title_ar', 'story_body', 'story_body_ar',
         'material', 'material_ar', 'leather_type', 'leather_type_ar',
@@ -63,6 +64,7 @@ class Product extends Model
     ];
 
     protected $casts = [
+        'jacket'=>'array',
         'price'            => 'decimal:3',
         'is_active'        => 'boolean',
         'is_featured'      => 'boolean',
@@ -87,6 +89,44 @@ class Product extends Model
         return $this->belongsTo(Category::class);
     }
 
+    protected $hidden = ['variants','sizeGuide','jacket','size_guide_id'];
+
+    public function variants(): HasMany
+    {
+        return $this->hasMany(ProductVariant::class)->orderBy('sort_order')->orderBy('id');
+    }
+
+    public function sizeGuide(): BelongsTo
+    {
+        return $this->belongsTo(SizeGuide::class);
+    }
+
+    public function jacketOptions(): ?array
+    {
+        if (!$this->jacket) return null;
+        $options = $this->jacket;
+        unset($options['revision']);
+        $options['guide'] ??= $this->sizeGuide?->chart;
+        $options['limits']=array_values($options['limits'] ?? []);
+        $options['variants'] = $this->variants->where('active',true)->map(fn($row)=>[
+            'id'=>$row->id,'sku'=>$row->sku,'color'=>$row->color,'color_ar'=>$row->color_ar,'size'=>$row->size,
+            'available'=>$row->selectable($this),
+            'max_quantity'=>$this->jacket['mode']==='ready_stock'?min(999,$row->quantity):null,
+            'price'=>$this->cta_type==='enquire_only'?null:(float)($row->price ?? $this->price),
+            'image'=>$row->image ? asset('storage/'.$row->image) : null,
+        ])->values()->all();
+        if ($options['guide']) $options['guide']['rows']=array_values($options['guide']['rows']);
+        if ($this->cta_type==='enquire_only') $options['limits']=[];
+        return $options;
+    }
+
+    public function displayPrice(): ?float
+    {
+        if (!$this->jacket) return (float)$this->price;
+        $rows = collect($this->jacketOptions()['variants']);
+        return $rows->where('available',true)->min('price') ?? $rows->min('price');
+    }
+
     public function stock(): \Illuminate\Database\Eloquent\Relations\HasOne
     {
         return $this->hasOne(\App\Models\ProductStock::class);
@@ -94,6 +134,7 @@ class Product extends Model
 
     public function getInStockAttribute(): bool
     {
+        if ($this->jacket) return $this->cta_type !== 'enquire_only' && collect($this->jacketOptions()['variants'])->contains('available',true);
         return ($this->stock?->quantity ?? 0) > 0;
     }
 
@@ -155,4 +196,47 @@ class Product extends Model
                 default => "Product \"{$this->name}\" {$eventName}",
             });
     }
+    public function resolveVariant(array $item): ?ProductVariant
+    {
+        $id = $item['variant_id'] ?? null;
+        if (!$this->jacket) {
+            abort_if($id !== null || isset($item['measurements']),422,'Unexpected size selection.');
+            return null;
+        }
+        abort_if(($item['is_preorder'] ?? ($this->cta_type==='pre_order')) != ($this->cta_type==='pre_order'),422,'Selling mode changed. Review the product again.');
+        abort_if(!is_int($id) && (!is_string($id) || !preg_match('/^[1-9][0-9]*$/D',$id)),422,'Invalid variant identifier.');
+        abort_if(!$id || $this->cta_type==='enquire_only' || $this->cta_type !== (\App\Support\Jacket::MODES[$this->jacket['mode']] ?? null),422,'Choose an orderable variant.');
+        $variant = $this->variants()->whereKey($id)->lockForUpdate()->first();
+        abort_unless($variant && $variant->selectable($this),422,'Unavailable variant.');
+        $price = $variant->price ?? $this->price;
+        abort_if($price <= 0 || (float)($item['quoted_price'] ?? -1)!==(float)$price,422,'Price changed. Review the product again.');
+        if ($variant->size==='Custom Size') {
+            $limits = $this->jacket['limits'] ?? [];
+            abort_unless($this->jacket['mode']==='made_to_order' && $limits && collect($limits)->contains('required',true),422,'Unavailable custom size.');
+            abort_unless(is_array($item['measurements'] ?? null) && in_array($item['measurements']['unit'] ?? null,['cm','in'],true),422,'Select a unit and provide measurements.');
+            $rules = [
+                'measurements'=>'required|array:unit,fit,notes,'.implode(',',array_column($limits,'field')),
+                'measurements.unit'=>'required|in:cm,in',
+                'measurements.fit'=>'nullable|in:regular,slim,relaxed',
+                'measurements.notes'=>'nullable|string|max:600',
+            ];
+            foreach ($limits as $limit) {
+                $rules['measurements.'.$limit['field']] = ['bail',$limit['required']?'required':'nullable','numeric','between:0.01,500',function($key,$value,$fail) use ($limit,$item) {
+                    if (!is_numeric($value)) return;
+                    $cm = round($value*(($item['measurements']['unit'] ?? '')==='in'?2.54:1),3);
+                    if ($cm<$limit['min'] || $cm>$limit['max']) $fail('Measurement outside approved range.');
+                }];
+            }
+            validator($item,$rules)->validate();
+        } else {
+            abort_if(isset($item['measurements']),422,'Unexpected measurements.');
+        }
+        return $variant;
+    }
+
+    public function variantRevision(): string
+    {
+        return hash('sha256', json_encode([$this->jacket,$this->price,$this->variants()->get()],JSON_THROW_ON_ERROR));
+    }
+
 }

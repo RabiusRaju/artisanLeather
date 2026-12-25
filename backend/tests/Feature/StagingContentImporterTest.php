@@ -358,4 +358,136 @@ class StagingContentImporterTest extends TestCase
             $table->timestamps();
         });
     }
+    public function test_jacket_form_mounts_and_validates_nested_repeaters(): void
+    {
+        $this->assertSame(':memory:',DB::connection()->getDatabaseName());
+        Schema::create('brands',function(Blueprint $table){$table->id();$table->string('name');$table->boolean('is_active');});
+        Schema::create('order_items',fn(Blueprint $table)=>$table->id());
+        (require glob(database_path('migrations/*_add_jacket_options.php'))[0])->up();
+        $this->actingAs((new \App\Models\User)->forceFill(['id'=>1,'is_admin'=>true]));
+        \Filament\Facades\Filament::setCurrentPanel('admin');
+        \Livewire\Livewire::test(\App\Filament\Resources\Products\Pages\CreateProduct::class)
+            ->assertSuccessful()->set('data.sized',true)->assertSee('Jacket configuration');
+        $example=json_decode(file_get_contents(base_path('../JACKET-IMPORT-EXAMPLE.json')),true);
+        $custom=$example;
+        $custom['jacket']['mode']='made_to_order';
+        $custom['jacket']['variants'][0]['size']='Custom Size';
+        $custom['jacket']['limits']=[['field'=>'chest','min'=>75,'max'=>115,'required'=>true]];
+        \App\Support\Jacket::check($custom);
+        $custom['jacket']['limits'][0]['max']=60;
+        $this->assertNotEmpty(\App\Support\ContentJsonImport::validateProduct($custom));
+        $custom['jacket']['limits']=[];
+        $this->assertNotEmpty(\App\Support\ContentJsonImport::validateProduct($custom));
+        $this->assertNotEmpty(\App\Support\ContentJsonImport::validateProduct(['price'=>-2],'partial'));
+        $id=$this->importer->import('product',$example,'replace',null,'wallets',true)['id'];
+        Schema::create('product_images',function(Blueprint $table){$table->id();$table->integer('product_id');$table->integer('sort_order');});
+        Schema::table('products',function(Blueprint $table){foreach(['badge','sort_order','cta_label','cta_label_ar','cta_note','cta_note_ar','bulk_pricing','shared_platforms','youtube_video_url','dimensions','dimensions_ar'] as $key) if(!Schema::hasColumn('products',$key)) $table->text($key)->nullable();});
+        $edit=\Livewire\Livewire::test(\App\Filament\Resources\Products\Pages\EditProduct::class,['record'=>$id])
+            ->assertSuccessful()->assertSet('data.sized',true)->assertSet('data.jacket.mode','ready_stock');
+        $this->assertNotEmpty($edit->get('data.jacket.revision'));
+        $this->assertNotEmpty($edit->get('variantVersion'));
+        $edit->call('save')->assertHasNoFormErrors();
+        $edit->call('save')->assertHasNoFormErrors();
+        $this->assertDatabaseCount('product_variants',2);
+        $this->assertSame('ready_stock',Product::findOrFail($id)->jacket['mode']);
+        $this->assertCount(2,Product::findOrFail($id)->jacketOptions()['variants']);
+        $this->assertFalse(Product::findOrFail($id)->is_active);
+        $data=$edit->get('data');
+        $data['jacket']['variants']=array_values($data['jacket']['variants']);
+        $this->assertSame('M',$data['jacket']['variants'][0]['size']);
+        $edit->set('data.jacket.mode','enquiry_only')->set('data.price',null);
+        $rows=$edit->get('data.jacket.variants');
+        foreach ($rows as $key=>$row) $edit->set("data.jacket.variants.$key.price",null);
+        $edit->call('save')->assertHasNoFormErrors();
+        $fresh=Product::findOrFail($id);
+        $this->assertNull($fresh->displayPrice());
+        $this->assertFalse($fresh->in_stock);
+        $this->assertSame('enquire_only',$fresh->cta_type);
+        $this->assertNull($fresh->jacketOptions()['variants'][0]['price']);
+        $this->assertArrayNotHasKey('quantity',$fresh->jacketOptions()['variants'][0]);
+        $this->assertSame($example['slug'],$fresh->slug);
+        $edit->set('data.jacket.mode','ready_stock')->set('data.price','20.000')->set('data.override_chart',false)->set('data.size_guide_id',null)->call('save')->assertHasNoFormErrors();
+        $this->assertSame('add_to_cart',$fresh->refresh()->cta_type);
+        $this->assertNull($fresh->jacketOptions()['guide']);
+        $this->assertEquals(20,$fresh->displayPrice());
+    }
+
+    public function test_jacket_dry_run_update_conflicts_and_rollback(): void
+    {
+        $this->assertSame(':memory:',DB::connection()->getDatabaseName());
+        Schema::create('order_items',fn(Blueprint $table)=>$table->id());
+        $migration = require glob(database_path('migrations/*_add_jacket_options.php'))[0];
+        $migration->up();
+        $example = json_decode(file_get_contents(base_path('../JACKET-IMPORT-EXAMPLE.json')),true,512,JSON_THROW_ON_ERROR);
+        $run = fn($payload,$execute=false,$id=null)=>$this->importer->import('product',$payload,'replace',$id,'wallets',$execute);
+        $run($example);
+        $this->assertDatabaseCount('products',0);
+        $this->assertDatabaseCount('product_variants',0);
+        $this->assertSame([],\App\Support\ContentJsonImport::validateProduct($example));
+        $guide=\App\Models\SizeGuide::create(['name'=>'Fixture only','chart'=>$example['jacket']['guide']]);
+        $withShared=$example;
+        unset($withShared['jacket']['guide']);
+        $withShared['size_guide_id']=$guide->id;
+        \App\Support\Jacket::check($withShared);
+        $shared=$withShared;
+        $shared['jacket']['guide']=$example['jacket']['guide'];
+        $shared['jacket']['guide']['rows'][0]['chest']=99;
+        DB::beginTransaction();
+        $temp=\App\Support\Jacket::save(new Product,['category_id'=>$this->category->id]+$shared);
+        $this->assertSame(99,$temp->jacketOptions()['guide']['rows'][0]['chest']);
+        $this->assertEquals(100,$guide->fresh()->chart['rows'][0]['chest']);
+        $this->assertFalse($temp->is_active);
+        DB::rollBack();
+        $id = $run($example,true)['id'];
+        $record = Product::findOrFail($id);
+        $this->assertFalse($record->is_active);
+        $this->assertEquals(18,$record->displayPrice());
+        $this->assertEquals('سترة اختبار',$record->meta_title_ar);
+        $first = $record->variants->first()->id;
+        $changed=$example;
+        $changed['jacket']['variants'][0]['quantity']=4;
+        $stale=$record->variantRevision();
+        \App\Support\Jacket::save($record,$changed,$stale);
+        try {
+            \App\Support\Jacket::save($record,$example,$stale);
+            $this->fail('Stale edit');
+        } catch (\Illuminate\Validation\ValidationException $error) {
+            $this->assertStringContainsString('Reload',$error->getMessage());
+        }
+        $example=$changed;
+        $run($example,true,$id);
+        $this->assertDatabaseHas('product_variants',['id'=>$first,'quantity'=>4]);
+        foreach (['price','sku','pair','duplicate','slug','guide','override','mode'] as $bad) {
+            $invalid = $example;
+            match($bad) {
+                'price'=>$invalid['price']=0,
+                'sku'=>$invalid['jacket']['variants'][1]['sku']='FIX-BLK-M',
+                'pair'=>$invalid['jacket']['variants'][1]['size']='M',
+                'duplicate'=>null,
+                'slug'=>$invalid['slug']='wrong',
+                'guide'=>$invalid['jacket']['guide']['rows'][0]['chest']=-1,
+                'override'=>$invalid['jacket']['variants'][1]['price']='0.000',
+                'mode'=>$invalid['jacket']['mode']='inventory',
+            };
+            try {
+                $run($invalid,true,$bad==='duplicate'?null:$id);
+                $this->fail($bad);
+            } catch (RuntimeException $error) {
+                $this->assertNotEmpty($error->getMessage());
+            }
+        }
+        $this->assertDatabaseCount('products',1);
+        $this->assertDatabaseCount('product_variants',2);
+        $out=$example;
+        $out['jacket']['variants'][0]['active']=false;
+        $out['jacket']['variants'][1]['quantity']=0;
+        \App\Support\Jacket::save($record,$out,$record->variantRevision());
+        $resolved=Product::findOrFail($id);
+        $this->assertFalse($resolved->in_stock);
+        $this->assertCount(1,$resolved->jacketOptions()['variants']);
+        $this->assertFalse($resolved->jacketOptions()['variants'][0]['available']);
+        $this->assertNotEmpty(\App\Support\ContentJsonImport::validateProduct(['id'=>12,'price'=>2],'partial'));
+        $migration->down();
+        $this->assertDatabaseCount('products',1);
+    }
 }

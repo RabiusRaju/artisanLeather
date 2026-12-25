@@ -45,7 +45,7 @@ function ProductCard({ product, index, cardCta }) {
         <div className="mt-4 px-0.5">
           <p className="text-white/35 text-[10px] tracking-[0.3em] uppercase mb-1.5">{product.category?.name}</p>
           <h3 className="font-serif text-lg text-white group-hover:text-gold transition-colors duration-300 leading-tight">{name}</h3>
-          <p className="text-gold text-sm mt-2">{format(product.price)}</p>
+          <p className="text-gold text-sm mt-2">{product.price == null ? (isAr ? 'استفسر الآن' : 'Enquire now') : format(product.price)}</p>
         </div>
       </Link>
     </motion.div>

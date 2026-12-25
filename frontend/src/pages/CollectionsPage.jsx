@@ -131,9 +131,9 @@ function ProductCard({ product, index }) {
             {name}
           </h3>
           <div className="flex items-center justify-between mt-2">
-            <p className="text-gold text-sm">{format(product.price)}</p>
+            <p className="text-gold text-sm">{product.price == null ? (isAr ? 'استفسر الآن' : 'Enquire now') : format(product.price)}</p>
             <span className="text-xs text-white/70">
-              {product.cta_type === 'pre_order' ? (isAr ? 'بالطلب المسبق' : 'Pre-order')
+              {product.jacket && !product.in_stock ? null : product.cta_type === 'pre_order' ? (isAr ? 'بالطلب المسبق' : 'Pre-order')
                 : product.cta_type === 'sold_out' || !product.in_stock ? (isAr ? 'غير متوفر' : 'Out of stock')
                   : (isAr ? 'متوفر' : 'In stock')}
             </span>

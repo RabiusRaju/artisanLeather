@@ -70,6 +70,7 @@ class ViewOrder extends ViewRecord
 
                     $lines = $record->items->map(fn($item) =>
                         "  • {$item->product_name}" .
+                        ($item->variant_sku ? " / {$item->size} / {$item->variant_sku}" : '') .
                         ($item->color_name ? " ({$item->color_name})" : '') .
                         " × {$item->quantity} — OMR " . number_format($item->total_price_omr, 3)
                     )->join("\n");

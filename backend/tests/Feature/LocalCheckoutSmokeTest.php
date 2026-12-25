@@ -105,5 +105,36 @@ class LocalCheckoutSmokeTest extends TestCase
         $this->assertDatabaseCount('orders', 5);
         $this->assertDatabaseCount('stock_movements', 4);
         Http::assertNothingSent();
+        (require glob(database_path('migrations/*_add_jacket_options.php'))[0])->up();
+        $settings = fn($mode,$cta,$limits=[])=>DB::table('products')->where('id',1)->update(['jacket'=>json_encode(compact('mode','limits')),'cta_type'=>$cta]);
+        $settings('ready_stock','add_to_cart');
+        $variant = \App\Models\Product::first()->variants()->create(['sku'=>'TEST-S','size'=>'S','color'=>'Black','color_ar'=>'أسود','quantity'=>2,'price'=>13,'active'=>true,'available'=>true]);
+        $payload['payment_method']='cod';
+        unset($payload['meta_tracking']);
+        $payload['checkout_key']=fake()->uuid();
+        $send = fn($lines)=>$this->postJson('/api/v1/orders',['items'=>$lines]+$payload);
+        $line=['product_id'=>1,'variant_id'=>$variant->id,'quoted_price'=>13,'quantity'=>2,'color_name'=>'fake'];
+        $send($payload['items'])->assertUnprocessable();
+        $send([['quoted_price'=>1]+$line])->assertUnprocessable();
+        $send([$line,$line])->assertUnprocessable();
+        $settings('enquiry_only','enquire_only');
+        $send([$line])->assertUnprocessable();
+        $settings('ready_stock','add_to_cart');
+        $reply=$send([$line])->assertCreated()->json();
+        $send([$line])->assertExactJson($reply);
+        $this->assertSame(0,$variant->fresh()->quantity);
+        $this->assertDatabaseHas('order_items',['variant_sku'=>'TEST-S','size'=>'S','color_name'=>'Black','unit_price_omr'=>13,'total_price_omr'=>26]);
+        $payload['checkout_key']=fake()->uuid();
+        $this->postJson('/api/v1/orders',['items'=>[$line]]+$payload)->assertUnprocessable();
+        $settings('made_to_order','pre_order',[['field'=>'chest','min'=>80,'max'=>120,'required'=>true]]);
+        $variant->update(['size'=>'Custom Size']);
+        $payload['payment_method']='pending_confirmation';
+        $sendCustom=fn($cm)=>$this->postJson('/api/v1/orders',['items'=>[['measurements'=>['chest'=>$cm,'unit'=>'cm','notes'=>'private-fit']]+$line]]+$payload);
+        $sendCustom(70)->assertUnprocessable();
+        $sendCustom(100)->assertCreated();
+        $item=\App\Models\OrderItem::where('size','Custom Size')->firstOrFail();
+        $this->assertSame(100,$item->measurements['chest']);
+        $this->assertStringNotContainsString('private-fit',$item->getRawOriginal('measurements'));
+        $this->assertArrayNotHasKey('measurements',$item->toArray());
     }
 }

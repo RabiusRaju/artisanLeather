@@ -27,6 +27,10 @@ class MetaCatalogFeed
 
     public function row(Product $product): ?array
     {
+        if ($product->jacket && ($product->displayPrice()===null || !$product->jacketOptions()['variants'])) {
+            return null;
+        }
+
         $imageUrls = $product->images
             ->pluck('url')
             ->map(fn (?string $path): ?string => $this->publicImageUrl($path))
@@ -37,15 +41,17 @@ class MetaCatalogFeed
             return null;
         }
 
-        $quantity = max(0, (int) ($product->stock?->quantity ?? 0));
+        $quantity = $product->jacket
+            ? ($product->jacket['mode']==='ready_stock' ? $product->variants->filter(fn($row)=>$row->selectable($product))->sum('quantity') : 0)
+            : max(0, (int) ($product->stock?->quantity ?? 0));
 
         return [
             (string) $product->getKey(),
             $this->plainText($product->name, 200),
             $this->description($product),
-            $quantity > 0 ? 'in stock' : 'out of stock',
+            $product->jacket && $product->cta_type==='pre_order' && $product->in_stock ? 'preorder' : ($quantity > 0 ? 'in stock' : 'out of stock'),
             'new',
-            number_format((float) $product->price, 3, '.', '').' OMR',
+            number_format($product->displayPrice(), 3, '.', '').' OMR',
             'https://artisanleatherom.com/product/'.rawurlencode($product->slug),
             $imageUrls->first(),
             $this->plainText($product->brand?->name ?: 'Artisan Leather', 100),

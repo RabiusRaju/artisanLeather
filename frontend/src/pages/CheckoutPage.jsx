@@ -1,3 +1,5 @@
+import { Tailoring } from '../components/JacketOptions'
+import { cartKey, orderOptions } from '../lib/jacket'
 import { useTranslation } from 'react-i18next'
 import SEO from '../components/SEO'
 import { useSetting } from '../hooks/useSettings'
@@ -64,6 +66,7 @@ export default function CheckoutPage() {
   const navigate   = useNavigate()
   const waNumber = normalizePhoneNumber(useSetting('business.whatsapp', DEFAULT_WHATSAPP_NUMBER))
   const total      = cartTotal
+  const [tailoring, setTailoring] = useState({})
   const hasPreorder = items.some((item) => item.is_preorder || item.ctaType === 'pre_order')
 
   const [payment, setPayment] = useState('cod')
@@ -119,7 +122,7 @@ export default function CheckoutPage() {
   }
 
   const waLines = items.map(
-    (i) => `• ${i.name} (${i.colorName}) × ${i.quantity} — OMR ${(i.price * i.quantity).toFixed(3)}`
+    (i) => `• ${i.name} (${[i.colorName, i.size, i.sku].filter(Boolean).join(' · ')}) × ${i.quantity} — OMR ${(i.price * i.quantity).toFixed(3)}`
   ).join('\n')
   const waMessage = encodeURIComponent(
     `Hello Artisan Leather, I'd like to order:\n\n${waLines}\n\nTotal: OMR ${total.toFixed(3)}\n\nDelivery to: ${form.city || '...'}, ${form.governorate || 'Oman'}\nName: ${form.firstName} ${form.lastName}\nPhone: ${form.phone}`
@@ -161,6 +164,7 @@ export default function CheckoutPage() {
         currency_code:  currency.code,
         currency_rate:  parseFloat(currency.rate),
         items: items.map(item => ({
+          ...orderOptions(item, tailoring[item.lineKey] || { unit: 'cm' }),
           product_id:   item.id,
           product_name: item.name,
           color_name:   item.colorName,
@@ -208,6 +212,10 @@ export default function CheckoutPage() {
         }
       })
     } catch (err) {
+      if (err.response?.status === 422 && items.some(item => item.variantId)) {
+        toast(isAr ? 'تحقق من المقاسات والسعر والتوفر قبل المتابعة.' : 'Check measurements, current price and availability before continuing.', { type: 'error' })
+        return
+      }
       const refresh = err.response?.data?.code === 'checkout_refresh_required'
       const message = refresh
         ? (isAr ? 'حدّث الصفحة وتحقق من حالة أي طلب سابق قبل الإرسال من جديد.' : 'Refresh checkout and check any previous order before submitting again.')
@@ -254,6 +262,8 @@ export default function CheckoutPage() {
       </section>
 
       <form onSubmit={handlePlaceOrder}>
+        {items.filter(item => item.tailoring).map(item => <Tailoring key={item.lineKey} item={item} ar={isAr}
+          value={tailoring[item.lineKey] || { unit: 'cm' }} change={value => setTailoring(prev => ({ ...prev, [item.lineKey]: value }))} />)}
         <div className="max-w-7xl mx-auto px-6 lg:px-12 py-12">
           <div className="grid grid-cols-1 lg:grid-cols-3 [overflow-wrap:anywhere] gap-12 lg:gap-16 items-start">
 
@@ -405,7 +415,7 @@ export default function CheckoutPage() {
                 {/* Items */}
                 <div className="space-y-4 mb-6">
                   {items.map((item) => (
-                    <div key={`${item.id}-${item.colorName}`} className="flex gap-3">
+                    <div key={cartKey(item)} className="flex gap-3">
                       <div className="w-12 h-12 flex-shrink-0 relative overflow-hidden" style={{ background: item.gradient }}>
                         {item.image && (
                           <img src={item.image} alt={item.name} className="absolute inset-0 w-full h-full object-cover" />
@@ -413,7 +423,7 @@ export default function CheckoutPage() {
                       </div>
                       <div className="flex-1 min-w-0">
                         <p className="text-white/70 text-sm leading-snug truncate">{isAr && item.name_ar ? item.name_ar : item.name}</p>
-                        <p className="text-white/30 text-xs mt-0.5">{item.colorName} · Qty {item.quantity}</p>
+                        <p className="text-white/30 text-xs mt-0.5">{item.sku ? [isAr ? item.colorAr : item.colorName, item.size, item.sku].join(' · ') : item.colorName} · Qty {item.quantity}</p>
                         {(item.is_preorder || item.ctaType === 'pre_order') && (
                           <p className="text-gold/70 text-[9px] tracking-widest uppercase mt-1">{isAr ? 'حسب الطلب' : 'Made to order'}</p>
                         )}

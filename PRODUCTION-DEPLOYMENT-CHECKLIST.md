@@ -68,3 +68,10 @@ test "$(gh api repos/{owner}/{repo}/commits/main --jq .sha)" = "$SHA"
 gh run list --workflow deploy-production.yml --commit "$SHA" --limit 1 --json databaseId,headSha,status,conclusion
 ~~~
 After verifying the returned run ID and SHA use gh run watch "$RUN" --exit-status. Require actual job success, not a skipped run. Verify inventory, metadata, 320 sitemap routes plus additions, EN/AR navigation, legal directives, no real order, API, consent and historical media. Keep both server flags false. Recheck migration status from the correct production root. If blocked, use PRODUCTION-ROLLBACK-PLAN.md, never rerun over an incomplete release.
+
+## Jacket release — hold until separately approved
+1. Review commit, automatic main deployment triggers and migration allowlist. Stop if the workflow rejects the jacket migration or would run unrelated migrations. No push until authorized.
+2. Verify restore on isolated infrastructure: consistent database backup, uploads, prior backend and frontend assets, environment and encryption keys stored securely. Record migration ledger and current SHA.
+3. Schedule a write pause. Verify target environment and pending schema. Apply only the reviewed additive jacket migration before serving new backend code. Check tables, permissions and migration ledger; stop on partial DDL.
+4. Release matching backend, refresh caches and workers, then switch frontend. Verify legacy products, stock, order history, sitemap, canonicals, tracking isolation and disabled payment methods. Keep jackets inactive.
+5. Require separate owner approval for category, product import and publication after supplier review, privacy/retention review and English/Arabic checkout acceptance.

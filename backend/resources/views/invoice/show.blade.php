@@ -348,7 +348,7 @@
                     @foreach($order->items as $item)
                     <tr>
                         <td>
-                            <div class="product-name">{{ $item->product_name }}</div>
+                            <div class="product-name">{{ $item->product_name }}@if($item->variant_sku) · {{ $item->size }} · {{ $item->variant_sku }}@endif</div>
                             @if($item->product_name_ar)
                                 <div class="product-name-ar">{{ $item->product_name_ar }}</div>
                             @endif

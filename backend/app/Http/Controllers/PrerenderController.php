@@ -78,8 +78,8 @@ class PrerenderController extends Controller
             return [
                 'name' => $isArabic && filled($product->name_ar) ? $product->name_ar : $product->name,
                 'url' => self::SITE_URL.'/product/'.$product->slug.($isArabic ? '?lang=ar' : ''),
-                'price' => number_format((float) $product->price, 3, '.', '').' OMR',
-                'availability' => match ($product->cta_type ?? 'add_to_cart') {
+                'price' => $product->displayPrice()===null ? null : number_format($product->displayPrice(), 3, '.', '').' OMR',
+                'availability' => $product->jacket && !$product->in_stock ? null : match ($product->cta_type ?? 'add_to_cart') {
                     'pre_order' => $isArabic ? 'بالطلب المسبق' : 'Pre-order',
                     'sold_out' => $isArabic ? 'غير متوفر' : 'Out of stock',
                     default => $product->in_stock
@@ -351,6 +351,14 @@ class PrerenderController extends Controller
             ],
         ];
 
+        if ($product->jacket) {
+            unset($schemaData['offers']);
+            $schemaData['offers'] = collect($product->jacketOptions()['variants'])->filter(fn($row)=>$row['price']>0)->map(fn($row)=>[
+                '@type'=>'Offer','sku'=>$row['sku'],'url'=>$urls['url'],'priceCurrency'=>'OMR','price'=>number_format($row['price'],3,'.',''),
+                'availability'=>$row['available']?$availability:'https://schema.org/OutOfStock',
+            ])->values()->all();
+            if (!$schemaData['offers']) unset($schemaData['offers']);
+        }
         if ($product->review_count > 0) {
             $schemaData['aggregateRating'] = [
                 '@type' => 'AggregateRating',
@@ -419,8 +427,8 @@ class PrerenderController extends Controller
             'schema' => $schema,
             'extraSchema' => $faqSchema,
             'bodyContent' => $bodyContent,
-            'price' => number_format((float) $product->price, 3, '.', '').' OMR',
-            'availability' => match ($product->cta_type ?? 'add_to_cart') {
+            'price' => $product->displayPrice()===null ? null : number_format($product->displayPrice(), 3, '.', '').' OMR',
+            'availability' => $product->jacket && !$product->in_stock ? null : match ($product->cta_type ?? 'add_to_cart') {
                 'pre_order' => $isArabic ? 'بالطلب المسبق' : 'Pre-order',
                 'sold_out' => $isArabic ? 'غير متوفر' : 'Out of stock',
                 default => $product->in_stock ? ($isArabic ? 'متوفر' : 'In stock') : ($isArabic ? 'غير متوفر' : 'Out of stock'),

@@ -53,6 +53,9 @@ class OrderController extends Controller
             'currency_rate' => 'required|numeric|min:0.01',
             'items' => 'required|array|min:1',
             'items.*.product_id' => 'required|integer|exists:products,id',
+            'items.*.variant_id'=>'nullable|integer|min:1',
+            'items.*.quoted_price'=>'nullable|numeric',
+            'items.*.measurements'=>'nullable|array|max:13',
             'items.*.color_name' => 'nullable|string',
             'items.*.color_hex' => 'nullable|string',
             'items.*.quantity' => 'required|integer|min:1|max:999',
@@ -87,6 +90,16 @@ class OrderController extends Controller
             'meta_tracking.fbc' => 'nullable|string|max:255',
         ]);
 
+        foreach ($validated['items'] as &$submitted) {
+            if (isset($submitted['variant_id'])) {
+                $submitted['variant_id']=(int)$submitted['variant_id'];
+                $submitted['product_id']=(int)$submitted['product_id'];
+            }
+        }
+        unset($submitted);
+        if (collect($validated['items'])->contains(fn($line)=>isset($line['measurements']))) {
+            $request->merge(['items'=>collect($validated['items'])->map(fn($line)=>array_diff_key($line,['measurements'=>true]))->all()]);
+        }
         $metaRequestContext = [
             'client_ip_address' => $request->ip(),
             'client_user_agent' => $request->userAgent(),
@@ -117,7 +130,7 @@ class OrderController extends Controller
             // C-1 FIX: Load prices from DB — never trust client-submitted prices
             $products = Product::whereIn('id', collect($validated['items'])->pluck('product_id'))
                 ->where('is_active', true)
-                ->get()->keyBy('id');
+                ->orderBy('id')->lockForUpdate()->get()->keyBy('id');
 
             // Validate all products exist and have a price
             foreach ($validated['items'] as $item) {
@@ -136,9 +149,18 @@ class OrderController extends Controller
 
             $paymentMethod = $hasPreorder ? 'pending_confirmation' : $validated['payment_method'];
 
+            $variants = [];
             // C-6 FIX: Check stock before creating order
             foreach ($validated['items'] as $item) {
                 $product = $products[$item['product_id']];
+                $variant = $product->resolveVariant($item);
+                abort_if(!$variant && $product->cta_type==='enquire_only',422,'Not orderable.');
+                if ($variant) {
+                    $variants[$variant->id] = $variant;
+                    $requested = collect($validated['items'])->where('variant_id',$variant->id)->sum('quantity');
+                    if ($product->cta_type!=='pre_order' && $variant->quantity<$requested) abort(422,'Insufficient variant stock.');
+                    continue;
+                }
                 if (($product->cta_type ?? 'add_to_cart') === 'pre_order') {
                     continue;
                 }
@@ -151,7 +173,8 @@ class OrderController extends Controller
             }
 
             // Calculate subtotal using DB prices
-            $subtotal = collect($validated['items'])->sum(function ($item) use ($products) {
+            $subtotal = collect($validated['items'])->sum(function ($item) use ($products,$variants) {
+                if (isset($item['variant_id'])) return (float)($variants[$item['variant_id']]->price ?? $products[$item['product_id']]->price)*$item['quantity'];
                 return (float) $products[$item['product_id']]->price * $item['quantity'];
             });
 
@@ -206,10 +229,15 @@ class OrderController extends Controller
 
             foreach ($validated['items'] as $item) {
                 $product = $products[$item['product_id']];
-                $unitPrice = (float) $product->price; // DB price — not from client
+                $variant = $variants[$item['variant_id'] ?? 0] ?? null;
+                $unitPrice = (float) ($variant?->price ?? $product->price); // DB price — not from client
                 $isPreorder = ($product->cta_type ?? 'add_to_cart') === 'pre_order';
 
-                OrderItem::create([
+                OrderItem::create(($variant ? [
+                    'variant_id'=>$variant->id,'variant_sku'=>$variant->sku,'size'=>$variant->size,
+                    'color_name'=>$variant->color,'color_ar'=>$variant->color_ar,'color_hex'=>null,
+                    'measurements'=>$item['measurements'] ?? null,
+                ] : []) + [
                     'order_id' => $order->id,
                     'product_id' => $item['product_id'],
                     'product_name' => $product->name,
@@ -223,7 +251,7 @@ class OrderController extends Controller
                 ]);
 
                 // C-6 FIX: Decrement stock and record movement
-                $stock = ProductStock::where('product_id', $item['product_id'])->first();
+                $stock = $variant ?? ProductStock::where('product_id', $item['product_id'])->first();
                 if ($stock && ! $isPreorder) {
                     $before = $stock->quantity;
                     $stock->decrement('quantity', $item['quantity']);
@@ -233,7 +261,7 @@ class OrderController extends Controller
                         'quantity' => $item['quantity'],
                         'quantity_after' => $before - $item['quantity'],
                         'reference' => $order->order_number,
-                        'reason' => 'Customer order '.$order->order_number,
+                        'reason' => 'Customer order '.$order->order_number.($variant?' / '.$variant->sku:''),
                     ]);
                 }
             }

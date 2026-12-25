@@ -1,0 +1,55 @@
+{
+  "name": "Synthetic test jacket",
+  "name_ar": "سترة اختبار",
+  "slug": "fixture-jacket",
+  "sku": "FIX-JACKET",
+  "description": "Local fixture only. Not inventory.",
+  "description_ar": "نموذج للاختبار المحلي فقط.",
+  "price": "18.000",
+  "seo": {
+    "title": "Fixture jacket",
+    "description": "Local sample",
+    "title_ar": "سترة اختبار",
+    "description_ar": "للاختبار فقط"
+  },
+  "jacket": {
+    "mode": "ready_stock",
+    "gender": "men",
+    "style": "Classic",
+    "style_ar": "كلاسيكي",
+    "guide": {
+      "audience": "men",
+      "kind": "body",
+      "instructions": "Measure around the chest.",
+      "instructions_ar": "قس محيط الصدر.",
+      "rows": [
+        {
+          "size": "M",
+          "chest": 100
+        }
+      ]
+    },
+    "variants": [
+      {
+        "sku": "FIX-BLK-M",
+        "size": "M",
+        "color": "Black",
+        "color_ar": "أسود",
+        "quantity": 2,
+        "active": true,
+        "available": true,
+        "price": "21.125"
+      },
+      {
+        "sku": "FIX-BLK-L",
+        "size": "L",
+        "color": "Black",
+        "color_ar": "أسود",
+        "quantity": 2,
+        "active": true,
+        "available": true,
+        "price": null
+      }
+    ]
+  }
+}

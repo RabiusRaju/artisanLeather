@@ -174,6 +174,7 @@ class OrderResource extends Resource
                             ->schema([
 
                                 Repeater::make('items')
+                                    ->disabled(fn(?Order $record)=>$record?->items()->whereNotNull('variant_id')->exists() ?? false)
                                     ->relationship()
                                     ->label('')
                                     ->schema([
@@ -194,7 +195,7 @@ class OrderResource extends Resource
                                                     ->toArray();
 
                                                 return Product::orderBy('name')
-                                                    ->whereNotIn('id', $excludeIds)
+                                                    ->whereNull('jacket')->whereNotIn('id', $excludeIds)
                                                     ->get()
                                                     ->mapWithKeys(fn($p) => [
                                                         $p->id => $p->name . '  —  OMR ' . number_format((float)$p->price, 3),
@@ -449,6 +450,12 @@ class OrderResource extends Resource
                 ->icon('heroicon-o-shopping-bag')
                 ->schema([
                     // Custom HTML table for rich item display
+                    TextEntry::make('private_fit')->label('Private tailoring instructions')
+                        ->visible(fn(Order $record)=>auth()->user()?->is_admin && $record->items()->whereNotNull('measurements')->exists())
+                        ->getStateUsing(function(Order $record){
+                            abort_unless(auth()->user()?->is_admin && self::canView($record),403);
+                            return $record->items->filter(fn($item)=>$item->getRawOriginal('measurements'))->map(fn($item)=>$item->variant_sku.' — '.collect($item->measurements)->map(fn($value,$key)=>$key.': '.$value)->implode(' · '))->all();
+                        })->listWithLineBreaks()->columnSpanFull(),
                     TextEntry::make('items_table')
                         ->label('')
                         ->getStateUsing(function (Order $record) {
@@ -472,7 +479,7 @@ class OrderResource extends Resource
                                     <td style="padding:12px 8px;vertical-align:middle;">
                                         <span style="display:inline-flex;align-items:center;gap:6px;">
                                             ' . ($item->color_hex ? '<span style="display:inline-block;width:14px;height:14px;border-radius:50%;background:' . e($item->color_hex) . ';border:1px solid rgba(0,0,0,0.2);"></span>' : '') . '
-                                            ' . e($item->color_name ?? '—') . '
+                                            ' . e($item->color_name ?? '—') . ($item->variant_id ? ' / '.e($item->size).' / '.e($item->variant_sku) : '') . '
                                         </span>
                                     </td>
                                     <td style="padding:12px 8px;text-align:center;vertical-align:middle;">' . $item->quantity . '</td>

@@ -12,7 +12,7 @@ function truncate(text, max) {
   return text.slice(0, text.lastIndexOf(' ', max)).trim() + '…'
 }
 
-function ProductSlide({ product, index, reverse }) {
+function ProductSlide({ product, reverse }) {
   const { format } = useCurrency()
   const { i18n } = useTranslation()
   const isAr = i18n.language?.startsWith('ar')
@@ -74,7 +74,7 @@ function ProductSlide({ product, index, reverse }) {
               ))}
             </div>
           ) : (
-            <p className="font-serif text-2xl text-gold font-light mb-5">{format(product.price)}</p>
+            <p className="font-serif text-2xl text-gold font-light mb-5">{product.price == null ? (isAr ? 'استفسر الآن' : 'Enquire now') : format(product.price)}</p>
           )}
 
           <Link

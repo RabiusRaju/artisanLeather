@@ -74,7 +74,7 @@ function WishlistCard({ product }) {
           <h3 className="font-serif text-lg leading-tight text-white group-hover:text-gold transition-colors duration-300">
             {name}
           </h3>
-          <p className="text-gold text-sm mt-2">{format(product.price)}</p>
+          <p className="text-gold text-sm mt-2">{product.price == null ? (isAr ? 'استفسر الآن' : 'Enquire now') : format(product.price)}</p>
         </div>
       </Link>
     </motion.div>

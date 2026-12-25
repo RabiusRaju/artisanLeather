@@ -39,6 +39,7 @@ class TrackOrderController extends Controller
                 'name'     => $i->product_name,
                 'qty'      => $i->quantity,
                 'color'    => $i->color_name,
+                'size'=>$i->size,'sku'=>$i->variant_sku,
             ]),
             'created_at'   => $order->created_at->format('d M Y'),
             'steps'        => $steps,

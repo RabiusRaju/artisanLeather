@@ -263,6 +263,15 @@ class ProductResource extends Resource
                                                     $mode = $get('_product_json_import_mode') ?? 'partial';
                                                     $existingSlug = $record?->getRawOriginal('slug');
                                                     $errors = self::validateProductJsonPayload($data, $mode, $existingSlug);
+                                                    if (!$record && $mode==='replace' && !isset($data['price']) && ($data['cta_type'] ?? '')!=='enquire_only') $errors[]='Enter a positive price for a new purchasable product.';
+                                                    if ($record?->jacket && is_array($data['jacket'] ?? null)) {
+                                                        $saved=$record->variants->keyBy('sku');
+                                                        $incoming=collect(is_array($data['jacket']['variants'] ?? null)?$data['jacket']['variants']:[])->filter(fn($row)=>is_array($row) && is_string($row['sku'] ?? null))->keyBy('sku');
+                                                        if ($saved->keys()->diff($incoming->keys())->isNotEmpty()) $errors[]='Include all existing SKUs.';
+                                                        foreach ($incoming as $key=>$row) {
+                                                            if (isset($saved[$key]) && (int)$saved[$key]->quantity!==(int)($row['quantity'] ?? -1)) $errors[]='Change existing stock manually in the variant editor.';
+                                                        }
+                                                    }
 
                                                     if (! empty($errors)) {
                                                         $message = implode("\n", $errors);
@@ -275,10 +284,37 @@ class ProductResource extends Resource
                                                         return;
                                                     }
 
+
+                                                    if (isset($data['jacket'])) {
+                                                        $set('sized',true);
+                                                        $set('override_chart',!empty($data['jacket']['guide']));
+                                                        $revision = $get('jacket.revision');
+                                                        $config = $data['jacket'];
+                                                        foreach (['variants','limits','guide.rows'] as $path) {
+                                                            if (is_array(data_get($config,$path))) {
+                                                                data_set($config,$path,collect(data_get($config,$path))->mapWithKeys(fn($item)=>[(string)Str::uuid()=>$item])->all());
+                                                            }
+                                                        }
+                                                        if ($record?->jacket) $config['revision']=$revision;
+                                                        $set('jacket',$config);
+                                                        $set('cta_label',null);
+                                                        $set('cta_label_ar',null);
+                                                        foreach ($config['variants'] as $key=>$row) {
+                                                            if (is_string($row['image'] ?? null)) $set('jacket.variants.'.$key.'.image',[(string)Str::uuid()=>$row['image']]);
+                                                        }
+                                                        $set('size_guide_id',$record?->size_guide_id);
+                                                    }
                                                     if ($mode === 'replace') {
                                                         self::fillAiFields($set, $get, $data, [], $existingSlug);
                                                     } else {
                                                         self::fillProductJsonFields($set, $get, $data, $existingSlug);
+                                                    }
+                                                    if (!$record) $set('is_active',false);
+                                                    if (isset($data['jacket'])) {
+                                                        $set('slug',$existingSlug ?? $data['slug'] ?? Str::slug($data['name'] ?? ''));
+                                                        $set('price',$data['price'] ?? null);
+                                                        if (!empty($data['sku'])) $set('sku',$data['sku']);
+                                                        $set('cta_type',$data['cta_type']);
                                                     }
                                                     $set('_product_json_file', null);
 
@@ -302,6 +338,7 @@ class ProductResource extends Resource
                         ]),
 
                     // ── Tab 1: Basic Info ────────────────────────────────
+                    Tab::make('Sizing (optional)')->schema(JacketForm::fields()),
                     Tab::make('Basic Info')
                         ->icon('heroicon-o-information-circle')
                         ->schema([
@@ -525,7 +562,8 @@ class ProductResource extends Resource
                                 TextInput::make('price')
                                     ->label('Price')
                                     ->numeric()
-                                    ->required()
+                                    ->required(fn($get)=>!$get('sized') || $get('jacket.mode')!=='enquiry_only')
+                                    ->minValue(fn($get)=>!$get('sized')?0:($get('jacket.mode')==='enquiry_only'?0:0.001))
                                     ->prefix('OMR')
                                     ->step(0.001)
                                     ->placeholder('0.000')
@@ -554,6 +592,7 @@ class ProductResource extends Resource
                                 ->schema([
                                     Select::make('cta_type')
                                         ->label('Button Type')
+                                        ->disabled(fn($get)=>$get('sized'))->dehydrated()
                                         ->options([
                                             'add_to_cart' => 'Add to Cart',
                                             'pre_order' => 'Pre Order',
@@ -1031,6 +1070,8 @@ class ProductResource extends Resource
                                 ->schema([
                                     TextInput::make('sku')
                                         ->label('Product Code / SKU')
+                                        ->required(fn($get)=>$get('sized'))
+                                        ->readOnly(fn($record)=>(bool)$record?->jacket)
                                         ->placeholder('e.g. AL-WAL-HRB-0001')
                                         ->default(fn (?Product $record) => $record?->sku ?: self::nextProductSku())
                                         ->unique(ignoreRecord: true)
@@ -1562,6 +1603,9 @@ class ProductResource extends Resource
     private static function currentProductJson($get): array
     {
         return [
+            ...($get('sized') ? [
+                'jacket'=>JacketForm::export($get('jacket') ?? []),
+            ] : []),
             'name' => $get('name'),
             'name_ar' => $get('name_ar'),
             'slug' => $get('slug'),

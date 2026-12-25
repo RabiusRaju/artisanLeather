@@ -1,3 +1,5 @@
+import { JacketOptions } from '../components/JacketOptions'
+import { jacketLine, rowLabel } from '../lib/jacket'
 import { useSetting } from '../hooks/useSettings'
 import { useState, useRef, useEffect, useId } from 'react'
 import { useParams, Link } from 'react-router-dom'
@@ -126,7 +128,7 @@ function RelatedCard({ product, index }) {
           <h4 className="font-serif text-base text-white group-hover:text-gold transition-colors duration-300 leading-tight">
             {product.name}
           </h4>
-          <p className="text-gold text-xs mt-1">OMR {product.price}</p>
+          <p className="text-gold text-xs mt-1">{product.price != null && 'OMR ' + product.price}</p>
         </div>
       </Link>
     </motion.div>
@@ -423,6 +425,7 @@ export default function ProductPage() {
   const { slug } = useParams()
   const { product, loading, error } = useProduct(slug)
 
+  const [selection, setSelection] = useState(null)
   const [activeImage, setActiveImage]   = useState(0)
   const [activeColor, setActiveColor]   = useState(0)
   const [quantity, setQuantity]         = useState(1)
@@ -483,15 +486,21 @@ export default function ProductPage() {
       alt_text: `${product.name} product video | Artisan Leather Oman`,
     }] : []),
   ]
-  const activeItem = galleryItems[activeImage] || galleryItems[0]
+  const jacket = product.jacket
+  const variant = jacket?.variants.find(row => row.id === selection) ?? jacket?.variants.find(row => row.available) ?? jacket?.variants[0]
+  const amount = jacket ? variant?.price : product.price
+  const activeItem = (activeImage === -1 || (activeImage === 0 && selection == null)) && variant?.image ? { url: variant.image, type: 'image', alt_text: productName } : galleryItems[activeImage] || galleryItems[0]
   const ctaType = product.cta_type || 'add_to_cart'
-  const ctaLabel = product.cta_label || productCtaDefaults[ctaType]?.[isAr ? 'ar' : 'en'] || productCtaDefaults.add_to_cart[isAr ? 'ar' : 'en']
+  const ctaLabel = jacket?.mode === 'made_to_order'
+    ? (isAr ? 'اطلب التصنيع' : 'Request made to order')
+    : (!jacket && product.cta_label) || productCtaDefaults[ctaType]?.[isAr ? 'ar' : 'en'] || productCtaDefaults.add_to_cart[isAr ? 'ar' : 'en']
   const ctaNote = product.cta_note
-  const canAddToCart = ctaType === 'pre_order' || (ctaType === 'add_to_cart' && product.in_stock)
+  const canAddToCart = jacket ? variant?.available && (variant.max_quantity == null || quantity <= variant.max_quantity) : ctaType === 'pre_order' || (ctaType === 'add_to_cart' && product.in_stock)
   const isEnquireOnly = ctaType === 'enquire_only'
-  const isSoldOut = ctaType === 'sold_out' || (!product.in_stock && ctaType === 'add_to_cart')
+  const isSoldOut = jacket ? !variant?.available : ctaType === 'sold_out' || (!product.in_stock && ctaType === 'add_to_cart')
 
   const handleAddToCart = () => {
+    if (jacket && (!canAddToCart || isSoldOut || isEnquireOnly)) return
     const color = product.colors?.[activeColor]
     const cartItem = {
       id:        product.id,
@@ -506,6 +515,7 @@ export default function ProductPage() {
       is_preorder: ctaType === 'pre_order',
       ctaType,
       image:     product.images?.[0]?.url || null,
+      ...(variant ? { ...jacketLine(variant, jacket), image: variant.image || product.images?.[0]?.url } : {}),
       gradient:  `linear-gradient(160deg, #2A1A08, #1A1008, #0A0704)`,
     }
     addItem(cartItem, { currency: currency.code, unitPrice: convert(cartItem.price) })
@@ -523,16 +533,18 @@ export default function ProductPage() {
     }
   }
 
-  const waMessage = encodeURIComponent(
+  const waMessage = encodeURIComponent(jacket
+    ? [productName, variant && rowLabel(variant, isAr), location.origin + '/product/' + product.slug].filter(Boolean).join(' — ')
+    :
     `Hello Artisan Leather, I'm interested in purchasing "${product.name}" (OMR ${product.price}). Could you please provide more details?`
   )
   const waLink = `https://wa.me/${waNumber}?text=${waMessage}`
 
   const productImage = product.images?.[0]?.url || 'https://artisanleatherom.com/og-image.jpg'
   const seoDesc = product.meta_description
-    || `${product.name} — ${product.tagline || 'Premium leather goods from Artisan Leather, a brand based in Muscat, Oman'}. Price: OMR ${product.price}.`
+    || (jacket ? product.description : `${product.name} — ${product.tagline || 'Premium leather goods from Artisan Leather, a brand based in Muscat, Oman'}. Price: OMR ${product.price}.`)
   const seoTitle = product.meta_title
-    || `${product.name} — Handcrafted Leather`
+    || (jacket ? productName : `${product.name} — Handcrafted Leather`)
   const productTags = (product.tags || []).filter(Boolean).slice(0, 5)
 
   // JSON-LD Product Schema
@@ -547,7 +559,11 @@ export default function ProductPage() {
     material: product.leather_type || product.material || undefined,
     color: product.colors?.map((color) => color.name).filter(Boolean),
     brand: { '@type': 'Brand', name: product.brand?.name || 'Artisan Leather' },
-    offers: {
+    offers: jacket ? jacket.variants.filter(row => row.price > 0).map(row => ({
+      '@type': 'Offer', sku: row.sku, price: row.price, priceCurrency: 'OMR',
+      url: `https://artisanleatherom.com/product/${product.slug}`,
+      availability: 'https://schema.org/' + (!row.available ? 'OutOfStock' : ctaType === 'pre_order' ? 'PreOrder' : 'InStock'),
+    })) : {
       '@type': 'Offer',
       url: `https://artisanleatherom.com/product/${product.slug}`,
       price: product.price,
@@ -884,7 +900,8 @@ export default function ProductPage() {
             <div className="flex items-center gap-6 mb-8">
               <div className="w-10 h-px bg-gold" />
               <span className="font-serif text-3xl text-gold font-light">
-                {format(product.price)}
+                {amount != null && format(amount)}
+                {jacket && variant && <small className="block text-xs mt-2 text-white/70">{rowLabel(variant,isAr)}</small>}
               </span>
             </div>
 
@@ -922,7 +939,12 @@ export default function ProductPage() {
             </div>
 
             {/* Color selector */}
-            {(product.colors?.length ?? 0) > 1 && (
+            {jacket && <JacketOptions ar={isAr} jacket={jacket} variant={variant} select={row => {
+              setSelection(row.id)
+              setActiveImage(row.image ? -1 : 0)
+              setQuantity(1)
+            }} />}
+            {!jacket && (product.colors?.length ?? 0) > 1 && (
               <div className="mb-8">
                 <p className="text-[9px] tracking-[0.35em] uppercase text-white/30 mb-3">
                   Color — <span className="text-white/60">{product.colors?.[activeColor]?.name}</span>
@@ -962,6 +984,7 @@ export default function ProductPage() {
                   {quantity}
                 </span>
                 <button
+                  disabled={quantity >= (variant?.max_quantity ?? 999)}
                   onClick={() => setQuantity((q) => q + 1)}
                   aria-label="Increase quantity"
                   className="px-4 py-3 text-white/50 hover:text-gold transition-colors duration-300 text-lg leading-none"
@@ -973,9 +996,9 @@ export default function ProductPage() {
 
             {/* CTA buttons */}
             <div className="flex flex-col gap-3 mb-10">
-              {isEnquireOnly ? (
+              {isEnquireOnly && (!jacket || !isSoldOut) ? (
                 <a
-                  href={waLink}
+                  href={jacket && !variant?.available ? undefined : waLink}
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={() => {
@@ -992,7 +1015,7 @@ export default function ProductPage() {
                   disabled={!canAddToCart || isSoldOut}
                   className="w-full py-4 bg-gold text-dark text-[10px] tracking-[0.35em] uppercase font-bold hover:bg-gold-300 active:scale-[0.99] transition-all duration-300 disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-gold"
                 >
-                  {isSoldOut ? ctaLabel : `${ctaLabel} — ${format(product.price * quantity)}`}
+                  {isSoldOut ? (jacket ? (isAr ? 'غير متوفر' : 'Unavailable') : ctaLabel) : `${ctaLabel} — ${format(amount * quantity)}`}
                 </button>
               )}
 
@@ -1002,9 +1025,9 @@ export default function ProductPage() {
                 </p>
               )}
 
-              {!isEnquireOnly && (
+              {!isEnquireOnly && (!jacket || variant?.available) && (
                 <a
-                  href={waLink}
+                  href={jacket && !variant?.available ? undefined : waLink}
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={() => {
@@ -1054,12 +1077,12 @@ export default function ProductPage() {
                 )}
               </AccordionItem>
 
-              <AccordionItem title={t('product.delivery')}>
+              {!jacket && <AccordionItem title={t('product.delivery')}>
                 <p className="text-white/45 text-sm font-light leading-relaxed">{product.shipping}</p>
                 <p className="text-white/35 text-sm font-light leading-relaxed mt-3">
                   {returnPolicy}
                 </p>
-              </AccordionItem>
+              </AccordionItem>}
             </div>
           </motion.div>
         </div>
@@ -1112,9 +1135,9 @@ export default function ProductPage() {
       </div>
 
       <div className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-dark/95 backdrop-blur border-t border-gold/20 px-4 py-3">
-        {isEnquireOnly ? (
+        {isEnquireOnly && (!jacket || !isSoldOut) ? (
           <a
-            href={waLink}
+            href={jacket && !variant?.available ? undefined : waLink}
             target="_blank"
             rel="noopener noreferrer"
             onClick={() => {
@@ -1131,7 +1154,7 @@ export default function ProductPage() {
             disabled={!canAddToCart || isSoldOut}
             className="w-full py-3 bg-gold text-dark text-[10px] tracking-[0.3em] uppercase font-bold disabled:opacity-45 disabled:cursor-not-allowed"
           >
-            {isSoldOut ? ctaLabel : `${ctaLabel} — ${format(product.price * quantity)}`}
+            {isSoldOut ? (jacket ? (isAr ? 'غير متوفر' : 'Unavailable') : ctaLabel) : `${ctaLabel} — ${format(amount * quantity)}`}
           </button>
         )}
       </div>

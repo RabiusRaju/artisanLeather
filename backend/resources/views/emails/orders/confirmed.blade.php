@@ -19,7 +19,7 @@ Your order **{{ $order->order_number }}** has been received and is being prepare
 | Product | Qty | Price (OMR) |
 |---------|-----|------------|
 @foreach ($order->items as $item)
-| {{ $item->product_name }} ({{ $item->color_name }}) | {{ $item->quantity }} | {{ number_format($item->total_price_omr, 3) }} |
+| {{ $item->product_name }}@if($item->variant_sku) · {{ $item->size }} · {{ $item->variant_sku }}@endif ({{ $item->color_name }}) | {{ $item->quantity }} | {{ number_format($item->total_price_omr, 3) }} |
 @endforeach
 
 **Product Subtotal: OMR {{ number_format($order->total_omr, 3) }}**

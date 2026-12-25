@@ -1,3 +1,4 @@
+import { cartKey } from '../lib/jacket'
 import { useEffect, useRef, useState } from 'react'
 import { useSetting } from '../hooks/useSettings'
 import SEO from '../components/SEO'
@@ -17,7 +18,7 @@ function CartItem({ item }) {
   const { i18n } = useTranslation()
   const isAr = i18n.language === 'ar'
   const name = isAr && item.name_ar ? item.name_ar : item.name
-  const key = `${item.id}-${item.colorName}`
+  const key = cartKey(item)
 
   return (
     <motion.div
@@ -57,7 +58,7 @@ function CartItem({ item }) {
                 className="w-3 h-3 rounded-full border border-white/20 flex-shrink-0"
                 style={{ backgroundColor: item.colorHex }}
               />
-              <span className="text-white/35 text-xs">{item.colorName}</span>
+              <span className="text-white/35 text-xs">{item.sku ? [isAr ? item.colorAr : item.colorName, item.size, item.sku].join(' · ') : item.colorName}</span>
             </div>
           </div>
 
@@ -175,7 +176,7 @@ export default function CartPage() {
   }
 
   // WhatsApp order message
-  const waLines   = items.map((i) => `• ${i.name} (${i.colorName}) × ${i.quantity} — OMR ${(i.price * i.quantity).toFixed(3)}`).join('\n')
+  const waLines   = items.map((i) => `• ${i.name} (${[i.colorName, i.size, i.sku].filter(Boolean).join(' · ')}) × ${i.quantity} — OMR ${(i.price * i.quantity).toFixed(3)}`).join('\n')
   const waMessage = encodeURIComponent(
     `Hello Artisan Leather, I'd like to place an order:\n\n${waLines}\n\nTotal: OMR ${total.toFixed(3)}`
   )
@@ -213,7 +214,7 @@ export default function CartPage() {
             <div className="lg:col-span-2">
               <AnimatePresence>
                 {items.map((item) => (
-                  <CartItem key={`${item.id}-${item.colorName}`} item={item} />
+                  <CartItem key={cartKey(item)} item={item} />
                 ))}
               </AnimatePresence>
 
@@ -248,7 +249,7 @@ export default function CartPage() {
                 {/* Line items summary */}
                 <div className="space-y-3 mb-6">
                   {items.map((item) => (
-                    <div key={`${item.id}-${item.colorName}`} className="flex flex-wrap justify-between gap-2 text-sm">
+                    <div key={cartKey(item)} className="flex flex-wrap justify-between gap-2 text-sm">
                       <span className="text-white/45 font-light truncate max-w-[65%]">
                         {item.name}
                         <span className="text-white/25"> × {item.quantity}</span>

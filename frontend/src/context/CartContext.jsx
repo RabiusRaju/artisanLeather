@@ -1,3 +1,4 @@
+import { cartKey } from '../lib/jacket'
 import { createContext, useContext, useReducer, useState, useEffect } from 'react'
 import { validateCoupon } from '../services/api'
 import { trackAddToCart, trackRemoveFromCart } from '../lib/tracking'
@@ -10,11 +11,11 @@ const COUPON_KEY = 'al_coupon'
 function cartReducer(state, action) {
   switch (action.type) {
     case 'ADD': {
-      const key = `${action.item.id}-${action.item.colorName}`
-      const existing = state.find((i) => `${i.id}-${i.colorName}` === key)
+      const key = cartKey(action.item)
+      const existing = state.find((i) => cartKey(i) === key)
       if (existing) {
         return state.map((i) =>
-          `${i.id}-${i.colorName}` === key
+          cartKey(i) === key
             ? { ...i, quantity: i.quantity + action.item.quantity }
             : i
         )
@@ -22,10 +23,10 @@ function cartReducer(state, action) {
       return [...state, action.item]
     }
     case 'REMOVE':
-      return state.filter((i) => `${i.id}-${i.colorName}` !== action.key)
+      return state.filter((i) => cartKey(i) !== action.key)
     case 'UPDATE_QTY':
       return state.map((i) =>
-        `${i.id}-${i.colorName}` === action.key
+        cartKey(i) === action.key
           ? { ...i, quantity: Math.max(1, action.quantity) }
           : i
       )
@@ -77,7 +78,7 @@ export function CartProvider({ children }) {
     trackAddToCart(item, tracking.currency, tracking.unitPrice)
   }
   const removeItem = (key, tracking = {}) => {
-    const item = items.find((candidate) => `${candidate.id}-${candidate.colorName}` === key)
+    const item = items.find((candidate) => cartKey(candidate) === key)
     dispatch({ type: 'REMOVE', key })
     if (item) trackRemoveFromCart(item, tracking.currency, tracking.unitPrice)
   }

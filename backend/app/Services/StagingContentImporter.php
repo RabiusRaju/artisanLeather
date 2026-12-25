@@ -83,6 +83,13 @@ class StagingContentImporter
     {
         $product = $recordId ? Product::findOrFail($recordId) : new Product;
         $data = ContentJsonImport::normalizeProduct($payload);
+        if ($product->jacket && is_array($data['jacket']['variants'] ?? null)) {
+            foreach ($product->variants as $existing) {
+                $incoming=collect($data['jacket']['variants'] ?? [])->first(fn($row)=>is_array($row) && ($row['sku'] ?? null)===$existing->sku);
+                if (!$incoming || (int)($incoming['quantity'] ?? -1)!==$existing->quantity) throw new RuntimeException('Use the revision-checked editor for live stock.');
+            }
+        }
+
         $errors = ContentJsonImport::validateProduct($data, $mode, $product->exists ? $product->slug : null);
         $errors = array_merge($errors, $this->validateImageReferences($data));
         if ($errors) {
@@ -108,11 +115,7 @@ class StagingContentImporter
 
         $repeaters = Arr::only($data, ['details', 'colors', 'specifications', 'faqs']);
         $fields = Arr::only($data, array_diff(ContentJsonImport::productFields(), array_keys($repeaters)));
-        $product->fill($fields);
-        if (! $product->exists) {
-            $product->is_active = false;
-        }
-        $product->save();
+        $product = \App\Support\Jacket::save($product,$fields,$product->jacket?$product->variantRevision():null);
 
         foreach ($repeaters as $relation => $items) {
             $product->{$relation}()->delete();
@@ -125,7 +128,7 @@ class StagingContentImporter
             }
         }
 
-        return ['type' => 'product', 'action' => $recordId ? 'update' : 'create', 'id' => $product->id, 'slug' => $product->slug, 'warnings' => ['Images, stock, and operational status remain manual.']];
+        return ['type' => 'product', 'action' => $recordId ? 'update' : 'create', 'id' => $product->id, 'slug' => $product->slug, 'warnings' => [$product->jacket?'Variants include quantities; review inventory manually.':'Images, stock, and operational status remain manual.']];
     }
 
     private function resolveCategory(?string $reference): Category

@@ -1,3 +1,5 @@
+import { useTranslation } from 'react-i18next'
+import { cartKey } from '../lib/jacket'
 import { useSetting } from '../hooks/useSettings'
 import SEO from '../components/SEO'
 import { useEffect } from 'react'
@@ -17,6 +19,7 @@ const paymentLabels = {
 }
 
 export default function OrderConfirmation() {
+  const isAr = useTranslation().i18n.language === 'ar'
   const { state }  = useLocation()
   const { format } = useCurrency()
   const waNumber = normalizePhoneNumber(useSetting('business.whatsapp', DEFAULT_WHATSAPP_NUMBER))
@@ -151,15 +154,15 @@ export default function OrderConfirmation() {
         <h3 className="font-serif text-lg text-white mb-5">Items Ordered</h3>
         <div className="space-y-4 mb-8">
           {items.map((item) => (
-            <div key={`${item.id}-${item.colorName}`} className="flex items-center gap-4">
+            <div key={cartKey(item)} className="flex items-center gap-4">
               <div className="w-12 h-12 flex-shrink-0 relative overflow-hidden" style={{ background: item.gradient }}>
                 {item.image && (
                   <img src={item.image} alt={item.name} className="absolute inset-0 w-full h-full object-cover" />
                 )}
               </div>
               <div className="flex-1 min-w-0">
-                <p className="text-white/70 text-sm truncate">{item.name}</p>
-                <p className="text-white/30 text-xs mt-0.5">{item.colorName} · Qty {item.quantity}</p>
+                <p className="text-white/70 text-sm truncate">{item.variantId && isAr ? item.name_ar || item.name : item.name}</p>
+                <p className="text-white/30 text-xs mt-0.5">{item.sku ? [isAr ? item.colorAr : item.colorName, item.size, item.sku].join(' · ') : item.colorName} · Qty {item.quantity}</p>
               </div>
               <p className="text-white/50 text-sm flex-shrink-0">{format((item.price * item.quantity))}</p>
             </div>
